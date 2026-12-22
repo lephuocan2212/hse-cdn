@@ -916,7 +916,6 @@ function kindOf(it){
 function linksFor(d){
   var id=d.id,D="https://docs.google.com",F="https://drive.google.com";
   if(d.w)return{open:F+"/file/d/"+d.w+"/view",preview:F+"/file/d/"+d.w+"/preview",dl:F+"/uc?export=download&id="+d.w,more:[],lock:true};
-  if(d.lk)return{open:F+"/file/d/"+id+"/preview",preview:F+"/file/d/"+id+"/preview",dl:"",more:[],lock:true,noWm:true};
   if(d.kind==="doc")return{open:D+"/document/d/"+id+"/edit",preview:D+"/document/d/"+id+"/preview",dl:D+"/document/d/"+id+"/export?format=pdf",more:[["PDF",D+"/document/d/"+id+"/export?format=pdf"]]};
   if(d.kind==="sheet")return{open:D+"/spreadsheets/d/"+id+"/edit",preview:D+"/spreadsheets/d/"+id+"/preview",dl:D+"/spreadsheets/d/"+id+"/export?format=xlsx",more:[["Excel",D+"/spreadsheets/d/"+id+"/export?format=xlsx"]]};
   if(d.kind==="slide")return{open:D+"/presentation/d/"+id+"/edit",preview:D+"/presentation/d/"+id+"/preview",dl:D+"/presentation/d/"+id+"/export/pdf",more:[["PDF",D+"/presentation/d/"+id+"/export/pdf"]]};
@@ -953,7 +952,7 @@ function prepare(items){
   return items.map(function(it,i){
     var cat=it.c||"Khác";
     if(!catMeta[cat])catMeta[cat]={label:catLabel(cat)};
-    var d={i:i,id:it.i,url:it.u||"",title:String(it.t).replace(/\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|webp|mp4|mov|zip|rar|txt|csv)$/i,""),cat:cat,path:it.p||"",time:it.d||0,size:it.s||0,note:it.n||"",tags:it.g||[],code:it.x||"",cover:it.cv||"",w:it.w||"",lk:!!it.lk,sub:(it.p||"").split(" / ")[0],parts:it.p?String(it.p).split(" / "):[]};
+    var d={i:i,id:it.i,url:it.u||"",title:String(it.t).replace(/\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|webp|mp4|mov|zip|rar|txt|csv)$/i,""),cat:cat,path:it.p||"",time:it.d||0,size:it.s||0,note:it.n||"",tags:it.g||[],code:it.x||"",cover:it.cv||"",w:it.w||"",sub:(it.p||"").split(" / ")[0],parts:it.p?String(it.p).split(" / "):[]};
     d.kind=kindOf(it);
     d.hay=norm([d.title,d.code,d.note,d.tags.join(" "),catMeta[cat].label,d.path,KIND_NAME[d.kind]].join(" "));
     return d;
@@ -1122,4 +1121,1168 @@ function addLink(ev){
   if(/2 năm/.test(lap))u+="&recur="+encodeURIComponent("RRULE:FREQ=YEARLY;INTERVAL=2");else if(/năm/.test(lap))u+="&recur="+encodeURIComponent("RRULE:FREQ=YEARLY");
   return u;
 }
-function mau
+function mauLinks(ev){
+  var v=ev.f["Mẫu"]||ev.f["Báo cáo mẫu"]||ev.f["Biểu mẫu"]||"",out=[];
+  (v.match(/https?:\/\/[^\s<>"]+/g)||[]).forEach(function(u){u=u.replace(/[).,;]+$/,"");var q=u.match(/[?&]q=(https?[^&]+)/);if(/google\.com\/url/.test(u)&&q){try{u=decodeURIComponent(q[1])}catch(e){}}if(out.indexOf(u)<0)out.push(u)});
+  return out;
+}
+function dlUrl(u){
+  var id=(u.match(/\/d\/([\w-]{20,})/)||u.match(/[?&]id=([\w-]{20,})/)||[])[1];
+  if(!id||/\/folders\//.test(u))return u;
+  if(/docs\.google\.com\/document/.test(u))return"https://docs.google.com/document/d/"+id+"/export?format=docx";
+  if(/docs\.google\.com\/spreadsheets/.test(u))return"https://docs.google.com/spreadsheets/d/"+id+"/export?format=xlsx";
+  if(/docs\.google\.com\/presentation/.test(u))return"https://docs.google.com/presentation/d/"+id+"/export/pptx";
+  return"https://drive.google.com/uc?export=download&id="+id;
+}
+function dateBlock(ev){var d=new Date(ev.s);return h("div",null,h("div",{class:"dd"},(d.getDate()<10?"0":"")+d.getDate()),h("div",{class:"dm"},WD[d.getDay()]+" · "+MON[d.getMonth()]+"/"+d.getFullYear()))}
+function renderDue(){
+  var sec=$("#secCal");
+  var up=CAL.events.filter(function(ev){return ev.endLeft>=0});
+  var pick=up.filter(function(ev){return ev.kind==="Hạn nộp"}).slice(0,3);
+  if(pick.length<3)pick=pick.concat(up.filter(function(ev){return pick.indexOf(ev)<0}).slice(0,3-pick.length)).sort(function(a,b){return a.s-b.s});
+  if(!pick.length){sec.hidden=true;return}
+  sec.hidden=false;
+  fill($("#due"),pick.map(function(ev){
+    return h("button",{class:"due-card rv",type:"button",onclick:function(){setView("cal",null,true)}},
+      h("div",{class:"due-top"},dateBlock(ev),h("span",{class:cdClass(ev)},cdText(ev))),
+      h("div",{class:"ar"},ev.area,h("i",null,"  ·  "+ev.kind)),
+      h("h3",null,ev.t),
+      ev.f["Căn cứ"]?h("div",{class:"cc2"},ev.f["Căn cứ"]):null);
+  }));
+  observe();
+}
+function renderCal(){
+  var b=$("#calBanner"),old=b.querySelector(".art");if(old)old.remove();b.prepend(artEl("Lịch pháp lý HSE"));
+  var areas=[];CAL.events.forEach(function(ev){if(areas.indexOf(ev.area)<0)areas.push(ev.area)});
+  if(CALF!=="all"&&areas.indexOf(CALF)<0)CALF="all";
+  var mk=function(k,lab){return h("button",{class:"pc",type:"button","aria-pressed":String(CALF===k),onclick:function(){CALF=k;renderCal()}},lab)};
+  fill($("#calTabs"),[mk("all","Tất cả")].concat(areas.map(function(a){return mk(a,a)})));
+  var list=CAL.events.filter(function(ev){return CALF==="all"||ev.area===CALF});
+  var nUp=list.filter(function(ev){return ev.kind==="Hạn nộp"&&ev.endLeft>=0}).length;
+  $("#calMeta").textContent=nUp+" hạn nộp sắp tới  ·  "+list.length+" mốc trong 12 tháng";
+  var box=$("#calList");box.replaceChildren();
+  if(!list.length){box.append(h("div",{class:"empty"},h("h3",null,"Chưa có mốc nào"),h("p",null,CAL.err?"Không đọc được Google Calendar.":"Thêm sự kiện vào lịch 'Lịch pháp lý HSE' trong Google Calendar.")));return}
+  var cur="";
+  list.forEach(function(ev){
+    var d=new Date(ev.s),key=d.getFullYear()+"-"+d.getMonth();
+    if(key!==cur){cur=key;box.append(h("div",{class:"mon"},h("b",null,"Tháng "+MON[d.getMonth()]),h("span",null,String(d.getFullYear()))))}
+    var rows=[];["Căn cứ","Đối tượng","Nội dung","Nơi nộp","Lưu ý","Lặp","Ghi chú","Đối chiếu"].forEach(function(k){if(ev.f[k])rows.push(h("dt",null,k),h("dd",null,ev.f[k]))});
+    if(ev.l)rows.push(h("dt",null,"Địa điểm"),h("dd",null,ev.l));
+    var mau=mauLinks(ev);if(mau.length)rows.push(h("dt",null,"Báo cáo mẫu"),h("dd",null,mau.map(function(u){return h("a",{href:u,target:"_blank",rel:"noopener",style:"margin-right:16px"},"Mở trên Drive ↗")})));
+    box.append(h("article",{class:"ev"+(ev.endLeft<0?" past":"")},
+      dateBlock(ev),
+      h("div",{style:"min-width:0"},
+        h("div",{class:"ar"},ev.area,h("i",null,"  ·  "+ev.kind)),
+        h("h3",null,ev.t),
+        ev.f["Căn cứ"]?h("div",{class:"cc2"},ev.f["Căn cứ"]):null,
+        rows.length?h("details",null,h("summary",null,"Chi tiết"),h("dl",{class:"kv"},rows)):null),
+      h("div",{class:"ev-act"},h("span",{class:cdClass(ev)},cdText(ev)),mau.map(function(u,i){return h("a",{class:"btn-o sm solid",href:dlUrl(u),target:"_blank",rel:"noopener"},"↓ Tải báo cáo mẫu"+(mau.length>1?" "+(i+1):""))}),h("a",{class:"btn-o sm",href:addLink(ev),target:"_blank",rel:"noopener"},"Thêm vào lịch"))));
+  });
+}
+
+ 
+var NEWS=[],NEWS_READY=false,NEWSF="all",ORIG_TITLE=document.title;
+var FEED="https://www.hsesharing.xyz/feeds/posts/default?alt=json-in-script&max-results=60";
+function bigThumb(u){return u?u.replace(/\/s\d+(-c)?\//,"/s1200/").replace(/\/w\d+-h\d+[^\/]*\//,"/s1200/").replace(/=[swh]\d[^\/=]*$/,"=w1200"):""}
+function parseNews(data){
+  var es=(data&&data.feed&&data.feed.entry)||[];
+  return es.map(function(e){
+    var id=((e.id&&e.id.$t)||"").replace(/^.*post-/,"");
+    var html=(e.content&&e.content.$t)||(e.summary&&e.summary.$t)||"";
+    var link=(e.link||[]).filter(function(l){return l.rel==="alternate"})[0];
+    var doc=new DOMParser().parseFromString(html.replace(/<(br|\/p|\/div|\/h\d|\/li|\/blockquote|\/tr)\b[^>]*>/gi,"$& "),"text/html");doc.querySelectorAll("script,style").forEach(function(n){n.remove()});var img=doc.querySelector("img");
+    var text=(doc.body.textContent||"").replace(/\s+/g," ").trim();
+    return {id:id,title:(e.title&&e.title.$t)||"(Không tiêu đề)",html:html,url:link?link.href:"",time:Date.parse((e.published&&e.published.$t)||"")||0,
+      labels:(e.category||[]).map(function(c){return c.term}),
+      thumb:bigThumb((img&&img.getAttribute("src"))||(e.media$thumbnail&&e.media$thumbnail.url)||""),
+      excerpt:text.length>220?text.slice(0,220).replace(/\s\S*$/,"")+"…":text,
+      author:(e.author&&e.author[0]&&e.author[0].name&&e.author[0].name.$t)||""};
+  }).filter(function(p){return p.id}).sort(function(a,b){return b.time-a.time});
+}
+function loadNews(){
+  var cb="__hseNews"+Date.now(),s=document.createElement("script");
+  window[cb]=function(data){try{NEWS=parseNews(data)}catch(e){NEWS=[]}NEWS_READY=true;try{delete window[cb]}catch(_){}s.remove();renderNewsHome();routeNews()};
+  s.onerror=function(){NEWS_READY=true;routeNews()};
+  s.src=FEED+"&callback="+cb;document.body.appendChild(s);
+}
+function postById(id){for(var i=0;i<NEWS.length;i++)if(NEWS[i].id===String(id))return NEWS[i];return null}
+function basePath(){if(S.view==="post"){var p=postById(S.post);if(p&&p.url){try{return new URL(p.url).pathname}catch(e){}}}return"/"}
+function routeNews(){
+  if(!NEWS_READY||!S.docs.length)return;
+  if(CFG.postId||CFG.postUrl){
+    var p=CFG.postId?postById(CFG.postId):NEWS.filter(function(x){try{return new URL(x.url).pathname===CFG.postUrl}catch(e){return false}})[0];
+    CFG.postId=CFG.postUrl=null;if(p){setView("post",p.id,false);syncURL();return}
+  }
+  if(S.view==="news")renderNews();if(S.view==="post")renderPost();
+}
+function fmtDate(t){return t?new Date(t).toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit",year:"numeric"}):""}
+function newsImg(p){var box=h("div",{class:"nw-img"});if(p.thumb){var im=h("img",{alt:p.title||"",loading:"lazy",referrerpolicy:"no-referrer",src:p.thumb});im.onerror=function(){im.remove();box.append(artEl("Tin tức"))};box.append(im)}else box.append(artEl("Tin tức"));return box}
+function newsCard(p,big){
+  return h("a",{class:"nw"+(big?" big":""),href:p.url||("#bai="+encodeURIComponent(p.id)),target:"_self",onclick:function(e){if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0){e.preventDefault();setView("post",p.id,true)}}},
+    newsImg(p),
+    h("div",{class:"nw-tx"},
+      h("div",{class:"ar"},p.labels[0]||"Tin tức",h("i",null,"  ·  "+fmtDate(p.time))),
+      h("h3",null,p.title),
+      p.excerpt?h("p",null,p.excerpt):null));
+}
+function renderNewsHome(){
+  var sec=$("#secNews");if(!sec)return;
+  if(!NEWS.length){sec.hidden=true;return}
+  sec.hidden=false;
+  fill($("#newsHome"),[newsCard(NEWS[0],true),h("div",{class:"nw-list"},NEWS.slice(1,4).map(function(p){return newsCard(p,false)}))]);
+  observe();
+}
+function renderNews(){
+  var b=$("#newsBanner"),old=b.querySelector(".art");if(old)old.remove();b.prepend(artEl("Tin tức"));
+  var labels=[];NEWS.forEach(function(p){p.labels.forEach(function(l){if(labels.indexOf(l)<0)labels.push(l)})});
+  if(NEWSF!=="all"&&labels.indexOf(NEWSF)<0)NEWSF="all";
+  var mk=function(k,lab){return h("button",{class:"pc",type:"button","aria-pressed":String(NEWSF===k),onclick:function(){NEWSF=k;renderNews()}},lab)};
+  fill($("#newsTabs"),labels.length?[mk("all","Tất cả")].concat(labels.map(function(l){return mk(l,l)})):[]);
+  var list=NEWS.filter(function(p){return NEWSF==="all"||p.labels.indexOf(NEWSF)>=0});
+  $("#newsMeta").textContent=NEWS_READY?(list.length+" bài viết"):"Đang tải…";
+  var g=$("#newsGrid");
+  if(!NEWS_READY){fill(g,[1,2,3].map(function(){return h("div",{class:"skel"})}));return}
+  if(!list.length){fill(g,[h("div",{class:"empty"},h("h3",null,"Chưa có bài viết"),h("p",null,"Các bài viết về an toàn sẽ xuất hiện tại đây."))]);return}
+  fill(g,list.map(function(p,i){var c=newsCard(p,false);c.style.animationDelay=(Math.min(i,12)*40)+"ms";return c}));
+}
+function cleanHtml(html){
+  var d=new DOMParser().parseFromString(html||"","text/html");
+  d.querySelectorAll("script,style,link,meta,object,embed,form,base").forEach(function(n){n.remove()});
+  d.querySelectorAll("*").forEach(function(el){
+    [].slice.call(el.attributes).forEach(function(a){if(/^on/i.test(a.name)||(/^(href|src|action|formaction)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name)});
+    if(el.tagName==="IFRAME"&&!/^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com|drive\.google\.com|docs\.google\.com|www\.google\.com\/maps)\//.test(el.getAttribute("src")||""))el.remove();
+    if(el.tagName==="A"){el.setAttribute("target","_blank");el.setAttribute("rel","noopener")}
+    if(el.tagName==="IMG"){el.setAttribute("loading","lazy");el.removeAttribute("width");el.removeAttribute("height")}
+  });
+  return [].slice.call(d.body.childNodes);
+}
+function renderPost(){
+  var p=postById(S.post);
+  if(!p){$("#postTitle").textContent=NEWS_READY?"Không tìm thấy bài viết":"Đang tải…";$("#postBody").replaceChildren();$("#postMeta").textContent="";$("#postLabels").textContent="";$("#postMore").replaceChildren();return}
+  document.title=p.title+" – HSE Sharing";
+  $("#postLabels").textContent=p.labels.join("  ·  ")||"Tin tức an toàn";
+  $("#postTitle").textContent=p.title;
+  $("#postMeta").textContent=[fmtDate(p.time),p.author].filter(Boolean).join("  ·  ");
+  fill($("#postBody"),cleanHtml(p.html));
+  var pu=p.url||location.href;$("#postFb").href="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(pu);$("#postIn").href="https://www.linkedin.com/sharing/share-offsite/?url="+encodeURIComponent(pu);
+  fill($("#postMore"),NEWS.filter(function(x){return x.id!==p.id}).slice(0,3).map(function(x){return newsCard(x,false)}));
+}
+
+ 
+function sideOff(){document.querySelectorAll(".has-side").forEach(function(w){w.classList.add("side-off")})}
+function renderSide(){
+  var list=S.docs.slice().sort(function(a,b){return(b.time-a.time)||(a.i-b.i)}).slice(0,10);
+  var wk=Date.now()-7*864e5;
+  var due=(CAL.events||[]).filter(function(ev){return ev.kind==="Hạn nộp"&&ev.endLeft>=0}).slice(0,2);
+  document.querySelectorAll(".side").forEach(function(box){
+    var items=list.map(function(d){
+      var L=linksFor(d),th=h("div",{class:"side-th"},h("span",null,KIND_NAME[d.kind])),srcs=thumbSrcs(d,false);
+      if(srcs.length){var img=h("img",{alt:d.title||"",loading:"lazy",referrerpolicy:"no-referrer"});th.append(img);loadChain(img,srcs,null,function(){img.remove()})}
+      return h("li",null,h("button",{class:"side-it",type:"button",title:d.title,onclick:function(){if(L.preview)openPreview(d);else window.open(L.open,"_blank")}},th,
+        h("div",{style:"min-width:0"},h("div",{class:"sc"},catMeta[d.cat].label),h("div",{class:"st"},d.title),
+          h("div",{class:"sd"},d.time>=wk?h("span",{class:"new"},"MỚI"):null,d.time?new Date(d.time).toLocaleDateString("vi-VN"):""))));
+    });
+    fill(box,[h("div",{class:"side-box"},
+      h("div",{class:"side-head"},h("b",null,"Mới cập nhật"),h("button",{class:"side-x",type:"button","aria-label":"Ẩn khung mới cập nhật",onclick:function(){sideOff();try{sessionStorage.setItem("hseSideOff","1")}catch(e){}}},"✕")),
+      h("ol",{class:"side-list"},items),
+      due.length?h("div",{class:"side-sub"},"Hạn pháp lý sắp tới"):null,
+      due.map(function(ev){var dd=new Date(ev.s);return h("button",{class:"side-due",type:"button",onclick:function(){setView("cal",null,true)}},
+        h("div",{class:"sd",style:"margin:0"},h("b",null,(dd.getDate()<10?"0":"")+dd.getDate()+"/"+MON[dd.getMonth()]),h("span",{class:cdClass(ev)},cdText(ev))),h("div",{class:"st"},ev.t))}),
+      h("button",{class:"side-all",type:"button",onclick:function(){S.q="";$("#q2").value="";S.sort="new";$("#sort").value="new";setView("page","all",true)}},"Xem tất cả tài liệu mới →"))]);
+  });
+  try{if(sessionStorage.getItem("hseSideOff"))sideOff()}catch(e){}
+}
+
+ 
+function docUrl(d){return"https://www.hsesharing.xyz/#tl="+encodeURIComponent(d.id)}
+function shareUrl(title,url){if(navigator.share){navigator.share({title:title,url:url}).catch(function(){})}else copy(url)}
+function hit(d){if(!CFG.exec||!d||!d.id)return;try{fetch(CFG.exec+"?hit="+encodeURIComponent(d.id),{mode:"no-cors",credentials:"omit"}).catch(function(){})}catch(e){}}
+function renderTop(){
+  var sec=$("#secTop");if(!sec)return;var top=[];try{top=JSON.parse(CFG.top||"[]")}catch(e){}
+  var by={};S.docs.forEach(function(d){by[d.id]=d});
+  var list=top.filter(function(x){return by[x[0]]}).slice(0,10);
+  if(list.length<3){sec.hidden=true;return}
+  sec.hidden=false;
+  fill($("#topList"),list.map(function(x,i){var d=by[x[0]],L=linksFor(d);
+    return h("li",null,h("button",{class:"top-it",type:"button",onclick:function(){if(L.preview)openPreview(d);else{hit(d);window.open(L.open,"_blank")}}},
+      h("span",{class:"tn"},(i<9?"0":"")+(i+1)),h("div",{style:"min-width:0"},h("div",{class:"tt"},d.title),h("div",{class:"tc"},catMeta[d.cat].label)),h("span",{class:"tv"},x[1]+" lượt xem")))}));
+}
+function fmtN(v,dg){if(!isFinite(v))return"–";return v.toLocaleString("vi-VN",{maximumFractionDigits:dg==null?2:dg})}
+function fld(label,input){return h("label",{class:"fld"},h("span",null,label),input)}
+function num(id,ph,val){return h("input",{type:"number",min:"0",step:"any",id:id,placeholder:ph||"",value:val==null?"":String(val),inputmode:"decimal"})}
+var TOOLS_DONE=false;
+function renderTools(){
+  var b=$("#toolsBanner"),old=b.querySelector(".art");if(old)old.remove();b.prepend(artEl("Công cụ"));
+  if(TOOLS_DONE)return;TOOLS_DONE=true;
+   
+  var PD=[
+    ["ATVSLĐ","Không tổ chức huấn luyện an toàn, vệ sinh lao động; nhận kết quả huấn luyện mà không huấn luyện; sử dụng người chưa có thẻ an toàn làm công việc có yêu cầu nghiêm ngặt","Khoản 1 Điều 36","NĐ 283/2026/NĐ-CP",5,50,"Tính theo số người lao động bị vi phạm: 5–10 triệu (1–10 người); 10–20 triệu (11–50); 20–30 triệu (51–100); 30–40 triệu (101–300); 40–50 triệu (từ 301 người).","huan luyen dao tao the an toan chung nhan nhom 1 2 3 4"],
+    ["ATVSLĐ","Doanh nghiệp tự huấn luyện ATVSLĐ nhưng không bảo đảm điều kiện lớp học (địa điểm, người huấn luyện, tài liệu…)","Điểm b khoản 3 Điều 36","NĐ 283/2026/NĐ-CP",10,20,"Không báo cáo hoạt động tự huấn luyện: 1–3 triệu (điểm a). Cấp kết quả mà không huấn luyện hoặc không đúng nội dung: 15–25 triệu (điểm c).","tu huan luyen lop hoc nguoi huan luyen tai lieu"],
+    ["ATVSLĐ","Không trang cấp, trang cấp không đầy đủ hoặc không đạt chất lượng phương tiện bảo vệ cá nhân","Khoản 8 Điều 33","NĐ 283/2026/NĐ-CP",3,30,"Tính theo số người lao động bị vi phạm: 3–6 triệu (1–10 người); 6–10 triệu (11–50); 10–15 triệu (51–100); 15–20 triệu (101–300); 20–30 triệu (từ 301).","ppe bao ho lao dong mu giay gang tay khau trang kinh"],
+    ["ATVSLĐ","Người lao động không sử dụng phương tiện bảo vệ cá nhân đã được trang cấp","Điểm a khoản 1 Điều 33","NĐ 283/2026/NĐ-CP",0.5,1,"Cùng mức với hành vi không tham gia cấp cứu, khắc phục sự cố khi có lệnh (điểm b).","ppe khong deo bao ho nguoi lao dong",null,"nld"],
+    ["ATVSLĐ","Người lao động không báo cáo kịp thời khi phát hiện nguy cơ sự cố, tai nạn lao động, bệnh nghề nghiệp","Khoản 1 Điều 31","NĐ 283/2026/NĐ-CP",0.5,1,"","bao cao nguy co su co nguoi lao dong",null,"nld"],
+    ["ATVSLĐ","Không kiểm định máy, thiết bị, vật tư có yêu cầu nghiêm ngặt trước khi đưa vào sử dụng hoặc định kỳ","Khoản 4 Điều 35","NĐ 283/2026/NĐ-CP",20,75,"Tính theo số thiết bị: 20–30 triệu (1–3 thiết bị); 30–50 triệu (4–10); 50–75 triệu (11–20); 75 triệu (từ 21 thiết bị).","kiem dinh noi hoi binh ap luc can truc xe nang thang may palang"],
+    ["ATVSLĐ","Tiếp tục sử dụng máy, thiết bị nghiêm ngặt đã kiểm định không đạt yêu cầu","Khoản 5 Điều 35","NĐ 283/2026/NĐ-CP",50,75,"","kiem dinh khong dat thiet bi"],
+    ["ATVSLĐ","Sử dụng thiết bị nghiêm ngặt vi phạm QCVN, chưa chứng nhận hợp quy, không rõ nguồn gốc hoặc hết hạn sử dụng","Khoản 3 Điều 35","NĐ 283/2026/NĐ-CP",15,20,"","hop quy nguon goc xuat xu thiet bi nghiem ngat qcvn"],
+    ["ATVSLĐ","Không khai báo với Sở Nội vụ trong 30 ngày kể từ khi đưa máy, thiết bị nghiêm ngặt vào sử dụng","Khoản 1 Điều 35","NĐ 283/2026/NĐ-CP",1,2,"","khai bao so noi vu thiet bi nghiem ngat 30 ngay"],
+    ["ATVSLĐ","Không lưu giữ đầy đủ hồ sơ kỹ thuật máy, thiết bị, vật tư có yêu cầu nghiêm ngặt","Khoản 2 Điều 35","NĐ 283/2026/NĐ-CP",5,10,"","ho so ky thuat ly lich thiet bi"],
+    ["ATVSLĐ","Không điều tra; không khai báo, khai báo chậm hoặc sai sự thật về tai nạn lao động, sự cố kỹ thuật nghiêm trọng","Điểm đ khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","tai nan lao dong khai bao dieu tra tnld su co"],
+    ["ATVSLĐ","Không xây dựng, ban hành kế hoạch xử lý sự cố, ứng cứu khẩn cấp tại nơi làm việc","Điểm c khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"Không tổ chức xử lý sự cố, ứng cứu khẩn cấp khi xảy ra: 20–25 triệu (điểm c khoản 7 Điều 33).","ung cuu khan cap su co phuong an ke hoach"],
+    ["ATVSLĐ","Không định kỳ kiểm tra, bảo dưỡng máy, thiết bị, nhà xưởng, kho tàng","Điểm a khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","bao duong kiem tra may moc nha xuong kho"],
+    ["ATVSLĐ","Không trang bị thiết bị an toàn, vệ sinh lao động tại nơi làm việc","Điểm b khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","thiet bi an toan che chan lan can"],
+    ["ATVSLĐ","Không lập phương án bảo đảm ATVSLĐ khi xây mới, mở rộng, cải tạo công trình có máy, thiết bị, vật tư, chất nghiêm ngặt","Điểm d khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","phuong an atvsld xay moi mo rong cai tao"],
+    ["ATVSLĐ","Không bảo đảm đủ buồng tắm, buồng vệ sinh phù hợp tại nơi làm việc","Điểm e khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","nha ve sinh buong tam"],
+    ["ATVSLĐ","Không trang bị phương tiện kỹ thuật, y tế để ứng cứu, sơ cứu kịp thời khi có sự cố, tai nạn lao động","Điểm g khoản 3 Điều 32","NĐ 283/2026/NĐ-CP",20,25,"","tu thuoc so cuu cang cuu thuong"],
+    ["ATVSLĐ","Không bố trí bộ phận/người làm công tác ATVSLĐ, y tế (hoặc không ký hợp đồng y tế), hoặc bố trí người không đủ điều kiện","Điểm b khoản 2 Điều 32","NĐ 283/2026/NĐ-CP",5,10,"","bo phan an toan y te can bo atvsld hop dong y te"],
+    ["ATVSLĐ","Không bố trí đủ lực lượng sơ cứu, cấp cứu hoặc không huấn luyện lực lượng sơ cứu tại nơi làm việc","Điểm c, d khoản 2 Điều 32","NĐ 283/2026/NĐ-CP",5,10,"","so cuu cap cuu luc luong huan luyen"],
+    ["ATVSLĐ","Không xây dựng, ban hành, tổ chức thực hiện kế hoạch, nội quy, quy trình ATVSLĐ (hoặc không lấy ý kiến công đoàn)","Điểm a khoản 2 Điều 32","NĐ 283/2026/NĐ-CP",5,10,"","noi quy quy trinh ke hoach atvsld cong doan"],
+    ["ATVSLĐ","Không tổ chức nhận diện, đánh giá yếu tố nguy hiểm, yếu tố có hại tại nơi làm việc","Điểm b khoản 5 Điều 33","NĐ 283/2026/NĐ-CP",10,15,"Không xây dựng kế hoạch đánh giá nguy cơ rủi ro ở cơ sở có nguy cơ cao về TNLĐ, BNN: 15–20 triệu (khoản 6).","danh gia rui ro nhan dien moi nguy hira jsa"],
+    ["ATVSLĐ","Không thông tin cho người lao động về tình hình tai nạn, yếu tố nguy hiểm, có hại và biện pháp an toàn","Điểm a khoản 5 Điều 33","NĐ 283/2026/NĐ-CP",10,15,"","thong tin nguoi lao dong yeu to nguy hiem"],
+    ["ATVSLĐ","Không có biển cảnh báo, bảng chỉ dẫn bằng tiếng Việt và ngôn ngữ người lao động cho máy, thiết bị, chất nghiêm ngặt","Điểm c khoản 5 Điều 33","NĐ 283/2026/NĐ-CP",10,15,"","bien bao canh bao chi dan tieng viet"],
+    ["ATVSLĐ","Không khắc phục ngay hoặc không ngừng máy, thiết bị, nơi làm việc có nguy cơ gây tai nạn, bệnh nghề nghiệp","Điểm a khoản 7 Điều 33","NĐ 283/2026/NĐ-CP",20,25,"","dung may khac phuc nguy co loto"],
+    ["ATVSLĐ","Vi phạm quy chuẩn kỹ thuật quốc gia về an toàn, vệ sinh lao động","Khoản 9 Điều 33","NĐ 283/2026/NĐ-CP",25,40,"Không áp dụng cho các hành vi tại khoản 8 Điều 33 và Điều 35.","qcvn quy chuan an toan lam viec tren cao dien"],
+    ["ATVSLĐ","Buộc người lao động làm việc, không được rời nơi làm việc khi có nguy cơ tai nạn đe dọa nghiêm trọng tính mạng, sức khỏe","Khoản 10 Điều 33","NĐ 283/2026/NĐ-CP",30,40,"","buoc lam viec nguy hiem quyen tu choi"],
+    ["ATVSLĐ","Phân biệt đối xử với người lao động từ chối việc nguy hiểm, hoặc với người làm công tác ATVSLĐ, an toàn vệ sinh viên, y tế","Khoản 2 Điều 34","NĐ 283/2026/NĐ-CP",5,50,"Tính theo số người lao động bị vi phạm: 5–10 triệu (1–10 người); 10–20 triệu (11–50); 20–30 triệu (51–100); 30–40 triệu (101–300); 40–50 triệu (từ 301).","phan biet doi xu an toan ve sinh vien"],
+    ["ATVSLĐ","Không báo cáo hoặc báo cáo không đúng thời hạn về công tác an toàn, vệ sinh lao động","Khoản 2 Điều 31","NĐ 283/2026/NĐ-CP",1,3,"","bao cao atvsld dinh ky hang nam"],
+    ["ATVSLĐ","Không thống kê tai nạn lao động; báo cáo TNLĐ, BNN, sự cố kỹ thuật nghiêm trọng không đầy đủ, không chính xác, không đúng hạn","Khoản 3 Điều 31","NĐ 283/2026/NĐ-CP",5,10,"","thong ke bao cao tai nan benh nghe nghiep"],
+    ["ATVSLĐ","Không kịp thời sơ cứu, cấp cứu; không thanh toán chi phí y tế, bồi thường, trợ cấp cho người bị TNLĐ, BNN","Khoản 1 Điều 34","NĐ 283/2026/NĐ-CP",2,75,"2–4 triệu cho mỗi người lao động bị vi phạm, tối đa 75 triệu.","so cuu cap cuu boi thuong tro cap tnld giam dinh"],
+    ["Sức khỏe","Không tổ chức khám sức khỏe định kỳ, khám phát hiện bệnh nghề nghiệp cho người lao động","Khoản 2 Điều 33","NĐ 283/2026/NĐ-CP",1,75,"1–3 triệu cho mỗi người lao động không được khám, tối đa 75 triệu.","kham suc khoe dinh ky benh nghe nghiep"],
+    ["Sức khỏe","Không khám sức khỏe trước khi chuyển sang việc nặng nhọc, độc hại hơn hoặc khi trở lại làm việc sau TNLĐ, BNN","Khoản 3 Điều 33","NĐ 283/2026/NĐ-CP",5,75,"5–10 triệu cho mỗi người lao động, tối đa 75 triệu.","kham suc khoe chuyen viec tro lai lam viec"],
+    ["Sức khỏe","Không điều trị, phục hồi chức năng hoặc không bố trí việc phù hợp cho người bị TNLĐ, BNN","Khoản 4 Điều 33","NĐ 283/2026/NĐ-CP",10,75,"10–15 triệu cho mỗi người lao động, tối đa 75 triệu.","dieu tri phuc hoi chuc nang bo tri cong viec"],
+    ["Sức khỏe","Không thực hiện đầy đủ chế độ bảo hộ lao động, chăm sóc sức khỏe cho người làm nghề nặng nhọc, độc hại, nguy hiểm","Khoản 4 Điều 32","NĐ 283/2026/NĐ-CP",5,75,"Tính theo số người lao động bị vi phạm: 5–10 triệu (1–10 người); 10–20 triệu (11–50); 20–40 triệu (51–100); 40–60 triệu (101–300); 60–75 triệu (từ 301).","nang nhoc doc hai nguy hiem che do"],
+    ["Sức khỏe","Không bồi dưỡng bằng hiện vật, bồi dưỡng thấp hơn quy định hoặc trả tiền thay bồi dưỡng hiện vật","Khoản 8 Điều 33","NĐ 283/2026/NĐ-CP",3,30,"Tính theo số người lao động bị vi phạm: 3–6 triệu (1–10 người) … 20–30 triệu (từ 301). Buộc trả khoản bồi dưỡng quy thành tiền.","boi duong hien vat sua doc hai"],
+    ["Sức khỏe","Không quan trắc môi trường lao động","Khoản 3 Điều 38","NĐ 283/2026/NĐ-CP",20,40,"Phối hợp với đơn vị quan trắc gian lận kết quả: 40–60 triệu (khoản 4).","quan trac moi truong lao dong do kiem"],
+    ["Sức khỏe","Không công khai kết quả quan trắc môi trường lao động cho người lao động","Khoản 2 Điều 38","NĐ 283/2026/NĐ-CP",2,5,"","cong khai ket qua quan trac"],
+    ["Sức khỏe","Không lập hồ sơ vệ sinh môi trường lao động, phòng chống bệnh nghề nghiệp","Khoản 1 Điều 32","NĐ 283/2026/NĐ-CP",0.5,1,"","ho so ve sinh moi truong lao dong yeu to co hai"],
+    ["Lao động","Huy động làm thêm giờ vượt quá số giờ quy định; không cho nghỉ trong giờ làm việc, nghỉ chuyển ca","Khoản 4 Điều 24","NĐ 283/2026/NĐ-CP",5,75,"Tính theo số người lao động bị vi phạm: 5–10 triệu (1–10 người); 10–20 triệu (11–50); 20–40 triệu (51–100); 40–60 triệu (101–300); 60–75 triệu (từ 301).","lam them gio tang ca nghi giua ca"],
+    ["Lao động","Thời giờ làm việc bình thường quá quy định; làm thêm giờ không có sự đồng ý của người lao động","Khoản 3 Điều 24","NĐ 283/2026/NĐ-CP",20,25,"","gio lam viec tang ca dong y"],
+    ["Lao động","Không thông báo Sở Nội vụ khi tổ chức làm thêm từ trên 200 đến 300 giờ/năm","Điểm b khoản 1 Điều 24","NĐ 283/2026/NĐ-CP",2,5,"","thong bao lam them 300 gio"],
+    ["Lao động","Vi phạm quy định về nghỉ hằng tuần, nghỉ hằng năm, nghỉ lễ, tết","Khoản 2 Điều 24","NĐ 283/2026/NĐ-CP",10,20,"","nghi phep nghi le tet hang tuan"],
+    ["Lao động","Sử dụng lao động nữ mang thai từ tháng thứ 07 (hoặc 06 ở vùng khó khăn) làm thêm giờ, làm đêm, đi công tác xa","Điểm a khoản 2 Điều 26","NĐ 283/2026/NĐ-CP",10,20,"Cùng mức: không chuyển việc hoặc giảm giờ làm cho lao động nữ mang thai làm nghề nặng nhọc, độc hại (điểm c); không cho nghỉ 30 phút/ngày hành kinh, 60 phút/ngày nuôi con dưới 12 tháng (điểm d, đ).","lao dong nu mang thai lam dem"],
+    ["Lao động","Sử dụng người từ đủ 15 đến dưới 18 tuổi làm công việc hoặc ở nơi làm việc bị cấm","Điểm c khoản 3 Điều 27","NĐ 283/2026/NĐ-CP",50,75,"","lao dong chua thanh nien vi thanh nien"],
+    ["PCCC","Không ban hành hoặc không niêm yết nội quy, biển cấm, biển báo, biển chỉ dẫn PCCC","Khoản 3 Điều 7","NĐ 106/2025/NĐ-CP",6,8,"Không duy trì nội quy, biển báo đã niêm yết: 4–6 triệu (khoản 2). Nội quy thiếu nội dung hoặc niêm yết sai vị trí: 1–3 triệu (khoản 1).","noi quy bien cam bien bao chi dan pccc"],
+    ["PCCC","Không tổ chức tuyên truyền, phổ biến kiến thức, pháp luật về PCCC và CNCH","Khoản 2 Điều 6","NĐ 106/2025/NĐ-CP",1,3,"","tuyen truyen pho bien pccc"],
+    ["PCCC","Không tổ chức bồi dưỡng nghiệp vụ PCCC, CNCH hằng năm cho người đã được huấn luyện","Khoản 3 Điều 6","NĐ 106/2025/NĐ-CP",4,6,"","boi duong nghiep vu pccc hang nam"],
+    ["PCCC","Sử dụng người làm nhiệm vụ PCCC, CNCH khi chưa có văn bản thông báo kết quả huấn luyện nghiệp vụ","Khoản 4 Điều 6","NĐ 106/2025/NĐ-CP",6,8,"Khoản này đã được sửa đổi bởi Điều 4 Nghị định 69/2026/NĐ-CP.","huan luyen nghiep vu pccc doi pccc chung nhan"],
+    ["PCCC","Không thành lập Đội PCCC và CNCH cơ sở","Khoản 4 Điều 8","NĐ 106/2025/NĐ-CP",10,20,"Thành lập đội không đủ số người: 3–5 triệu (khoản 1). Không bố trí lực lượng trực hằng ngày: 8–10 triệu (khoản 3).","doi pccc co so thanh lap"],
+    ["PCCC","Không lập hồ sơ về PCCC và CNCH","Khoản 2 Điều 9","NĐ 106/2025/NĐ-CP",5,7,"Hồ sơ không đủ tài liệu: 1–3 triệu (khoản 1).","ho so pccc"],
+    ["PCCC","Không tự kiểm tra về PCCC định kỳ","Khoản 3 Điều 10","NĐ 106/2025/NĐ-CP",10,20,"","tu kiem tra pccc dinh ky"],
+    ["PCCC","Không gửi báo cáo kết quả thực hiện công tác PCCC, CNCH của cơ sở","Điểm b khoản 2 Điều 10","NĐ 106/2025/NĐ-CP",5,10,"Gửi báo cáo không đúng thời hạn: 3–5 triệu (điểm b khoản 1).","bao cao ket qua cong tac pccc"],
+    ["PCCC","Không xuất trình hồ sơ PCCC khi kiểm tra, thanh tra; không thực hiện kiến nghị khắc phục tồn tại","Khoản 1 Điều 10","NĐ 106/2025/NĐ-CP",3,5,"Điểm a đã được sửa đổi bởi Nghị định 69/2026/NĐ-CP. Không bố trí người làm việc với đoàn kiểm tra sau khi có thông báo: 5–10 triệu (điểm a khoản 2).","kiem tra thanh tra kien nghi khac phuc"],
+    ["PCCC","Sử dụng nguồn lửa, nguồn nhiệt ở khu vực cấm; hàn, cắt kim loại không có biện pháp PCCC","Khoản 2 Điều 11","NĐ 106/2025/NĐ-CP",20,25,"Không bảo đảm khoảng cách an toàn khi dùng nguồn lửa, nguồn nhiệt: 5–10 triệu (khoản 1). Phạt gấp 2 nếu để xảy ra cháy (khoản 3).","han cat hot work lua nhiet khu vuc cam"],
+    ["PCCC","Lắp đặt, sử dụng dây dẫn, thiết bị điện, thiết bị đóng ngắt, bảo vệ không bảo đảm an toàn phòng cháy","Khoản 1 Điều 12","NĐ 106/2025/NĐ-CP",6,8,"Phạt gấp 2 nếu để xảy ra cháy (khoản 5).","dien day dan cb at o cam tu dien"],
+    ["PCCC","Không trang bị, lắp đặt, sử dụng thiết bị điện phòng nổ","Khoản 3 Điều 12","NĐ 106/2025/NĐ-CP",20,25,"Không duy trì thiết bị điện phòng nổ đã lắp đặt: 10–15 triệu (khoản 2).","phong no ex chong chay no thiet bi dien"],
+    ["PCCC","Không có giải pháp ngăn cháy cho khu sạc xe điện tập trung trong nhà; không có hoặc không duy trì nguồn điện phục vụ PCCC","Khoản 4 Điều 12","NĐ 106/2025/NĐ-CP",40,50,"","sac xe dien xe nang pin lithium nguon dien pccc"],
+    ["PCCC","Không kiểm tra, bảo trì định kỳ hệ thống tiếp địa, chống sét","Khoản 1 Điều 13","NĐ 106/2025/NĐ-CP",1,3,"Không lắp đặt hệ thống tiếp địa, chống sét: 20–25 triệu (khoản 3).","chong set tiep dia do dien tro"],
+    ["PCCC","Bảo quản hoặc sử dụng chất, hàng hóa nguy hiểm về cháy, nổ không đúng nơi quy định","Khoản 2 Điều 14","NĐ 106/2025/NĐ-CP",5,10,"Sắp xếp không đúng hoặc vượt khối lượng cho phép: 3–5 triệu (khoản 1). Để hình thành môi trường nguy hiểm cháy nổ vượt giới hạn dưới nồng độ bắt cháy: 10–15 triệu (khoản 3).","hang de chay xang dau dung moi kho hoa chat"],
+    ["PCCC","Không trang bị thiết bị phát hiện rò rỉ chất cháy nổ hoặc hệ thống chống tĩnh điện (cơ sở sản xuất, kinh doanh chất nguy hiểm cháy nổ)","Khoản 2 Điều 15","NĐ 106/2025/NĐ-CP",10,15,"Không duy trì thiết bị đã lắp đặt: 3–5 triệu (khoản 1).","ro ri gas tinh dien"],
+    ["PCCC","Không mua bảo hiểm cháy, nổ bắt buộc (cơ sở nhóm 1)","Điểm a khoản 4 Điều 17","NĐ 106/2025/NĐ-CP",40,50,"Cơ sở nhóm 2: 30–40 triệu (khoản 3).","bao hiem chay no bat buoc"],
+    ["PCCC","Mua bảo hiểm cháy, nổ bắt buộc không đủ đối tượng hoặc không đúng mức phí","Điểm a khoản 1 Điều 17","NĐ 106/2025/NĐ-CP",10,15,"Đã được sửa đổi bởi Nghị định 69/2026/NĐ-CP; buộc mua bảo hiểm theo quy định.","bao hiem chay no phi"],
+    ["PCCC","Đưa công trình, hạng mục vào sử dụng khi chủ đầu tư chưa hoàn thành nghiệm thu PCCC","Khoản 3 Điều 18","NĐ 106/2025/NĐ-CP",30,50,"Sửa đổi bởi Nghị định 347/2026/NĐ-CP (từ 15/9/2026). Có thể bị đình chỉ hoạt động 01–06 tháng.","nghiem thu pccc dua vao su dung"],
+    ["PCCC","Đưa công trình thuộc diện thẩm định thiết kế PCCC vào sử dụng khi chưa có văn bản thẩm định thiết kế","Khoản 4 Điều 18","NĐ 106/2025/NĐ-CP",40,50,"Sửa đổi bởi Nghị định 347/2026/NĐ-CP. Có thể bị đình chỉ hoạt động 03–12 tháng.","tham dinh thiet ke pccc tham duyet"],
+    ["PCCC","Cải tạo, chuyển đổi công năng công trình thuộc diện thẩm định thiết kế PCCC khi chưa có văn bản thẩm định","Khoản 1 Điều 18","NĐ 106/2025/NĐ-CP",15,20,"Thi công xây dựng khi chưa có văn bản thẩm định thiết kế: 20–25 triệu (khoản 2).","cai tao mo rong nha xuong doi cong nang"],
+    ["PCCC","Không trang bị phương tiện chữa cháy thông dụng (bình chữa cháy…), dụng cụ phá dỡ thô sơ","Khoản 2 Điều 20","NĐ 106/2025/NĐ-CP",3,5,"Trang bị không bảo đảm theo quy định: 1–2 triệu (khoản 1). Phạt gấp 2 nếu để xảy ra cháy (khoản 10).","binh chua chay co2 bot trang bi"],
+    ["PCCC","Không trang bị, lắp đặt đèn chiếu sáng sự cố, chỉ dẫn thoát nạn","Khoản 5 Điều 20","NĐ 106/2025/NĐ-CP",10,15,"Lắp đặt không bảo đảm theo quy định: 5–7 triệu (khoản 3).","den exit den su co chi dan thoat nan"],
+    ["PCCC","Không trang bị phương tiện PCCC, CNCH cho Đội PCCC và CNCH cơ sở","Khoản 6 Điều 20","NĐ 106/2025/NĐ-CP",15,20,"Trang bị không bảo đảm: 8–10 triệu (khoản 4).","phuong tien doi pccc co so quan ao mu"],
+    ["PCCC","Không trang bị, lắp đặt hệ thống báo cháy hoặc hệ thống chữa cháy","Điểm a, b khoản 9 Điều 20","NĐ 106/2025/NĐ-CP",40,50,"Lắp đặt thiết bị thuộc hệ thống không bảo đảm: 30–40 triệu (khoản 8).","bao chay tu dong sprinkler chua chay tu dong"],
+    ["PCCC","Tự ý di chuyển, che khuất phương tiện PCCC, CNCH đã trang bị","Khoản 1 Điều 21","NĐ 106/2025/NĐ-CP",1,3,"","che khuat binh chua chay hong nuoc"],
+    ["PCCC","Không duy trì đủ số lượng, yêu cầu kỹ thuật của bình chữa cháy, dụng cụ thô sơ; không duy trì trữ lượng nước chữa cháy","Khoản 2 Điều 21","NĐ 106/2025/NĐ-CP",3,5,"Khoản này đã được sửa đổi bởi Điều 9 Nghị định 69/2026/NĐ-CP. Phạt gấp 2 nếu để xảy ra cháy (khoản 7).","binh het han nap sac be nuoc chua chay"],
+    ["PCCC","Không duy trì hoạt động của đèn sự cố, chỉ dẫn thoát nạn, thiết bị báo cháy độc lập","Khoản 3 Điều 21","NĐ 106/2025/NĐ-CP",5,10,"","den exit hong bao chay doc lap"],
+    ["PCCC","Không duy trì hoạt động của thiết bị thuộc hệ thống báo cháy, chữa cháy","Khoản 4 Điều 21","NĐ 106/2025/NĐ-CP",10,20,"Không duy trì hoạt động của cả hệ thống báo cháy, chữa cháy: 40–50 triệu (khoản 6).","dau bao khoi tu trung tam bom chua chay hong"],
+    ["PCCC","Không bảo dưỡng hệ thống báo cháy, hệ thống chữa cháy","Khoản 3 Điều 22","NĐ 106/2025/NĐ-CP",10,20,"Không bảo dưỡng phương tiện chữa cháy thông dụng, hoặc bảo dưỡng hệ thống không đủ nội dung: 3–5 triệu (khoản 1).","bao duong bao tri he thong pccc"],
+    ["PCCC","Không duy trì thông gió tự nhiên, hệ thống hút khói, tạo áp đã lắp đặt","Khoản 2 Điều 23","NĐ 106/2025/NĐ-CP",20,25,"","hut khoi tao ap thong gio"],
+    ["PCCC","Để vật tư, hàng hóa, xe, thiết bị cản trở lối thoát nạn hoặc đường thoát nạn","Khoản 2 Điều 24","NĐ 106/2025/NĐ-CP",5,10,"Lắp gương trên đường thoát nạn, cửa không mở theo chiều thoát nạn: 1–3 triệu (khoản 1).","loi thoat nan can tro hang hoa cua thoat hiem"],
+    ["PCCC","Không duy trì hoặc không có đủ lối thoát nạn, đường thoát nạn của gian phòng, khu vực","Khoản 4 Điều 24","NĐ 106/2025/NĐ-CP",20,30,"Với cả nhà, công trình: 40–50 triệu (khoản 5); thiếu lối thoát nạn của nhà, công trình có thể bị đình chỉ 01–03 tháng. Khoản 3 (khóa cửa trên lối thoát nạn) đã bị bãi bỏ bởi Nghị định 69/2026/NĐ-CP.","loi thoat nan duong thoat nan khoa cua"],
+    ["PCCC","Để vật tư, hàng hóa, xe, thiết bị không bảo đảm khoảng cách phòng cháy","Khoản 1 Điều 25","NĐ 106/2025/NĐ-CP",2,4,"","khoang cach phong chay hang hoa"],
+    ["PCCC","Không duy trì cửa, vách, màn, rèm ngăn cháy hoặc vật liệu chống cháy đã lắp đặt","Khoản 2 Điều 25","NĐ 106/2025/NĐ-CP",5,7,"Không trang bị, lắp đặt: 30–40 triệu (khoản 5). Hai khoản đã được sửa đổi bởi Nghị định 69/2026/NĐ-CP.","cua ngan chay vach ngan chay"],
+    ["PCCC","Không xây dựng phương án chữa cháy, CNCH của cơ sở","Khoản 5 Điều 26","NĐ 106/2025/NĐ-CP",20,25,"Phương án thiếu nội dung, không cập nhật hoặc không phê duyệt đúng thẩm quyền: 3–5 triệu (khoản 1).","phuong an chua chay cnch"],
+    ["PCCC","Không tổ chức thực tập phương án chữa cháy, CNCH","Khoản 4 Điều 26","NĐ 106/2025/NĐ-CP",15,20,"Không thực tập hết các tình huống trong phương án: 5–10 triệu (điểm a khoản 2).","dien tap thuc tap pccc"],
+    ["PCCC","Không báo cháy, không báo tình huống cứu nạn, cứu hộ","Điểm c khoản 4 Điều 27","NĐ 106/2025/NĐ-CP",10,15,"","bao chay 114"],
+    ["PCCC","Không duy trì đường giao thông cho phương tiện chữa cháy, CNCH","Khoản 6 Điều 27","NĐ 106/2025/NĐ-CP",30,40,"Lấn chiếm, đặt vật cản trở xe chữa cháy: 10–15 triệu (điểm a khoản 4).","duong xe chua chay bai do"],
+    ["PCCC","Không khai báo thông tin cơ sở vào hệ thống Cơ sở dữ liệu PCCC, CNCH và truyền tin báo cháy","Khoản 4 Điều 28","NĐ 106/2025/NĐ-CP",5,10,"Không cập nhật khi có thay đổi: 1–3 triệu (khoản 2).","co so du lieu pccc khai bao"],
+    ["PCCC","Không trang bị hoặc không kết nối thiết bị truyền tin báo cháy","Khoản 6 Điều 28","NĐ 106/2025/NĐ-CP",20,30,"Cố ý ngắt kết nối hoặc không khắc phục hư hỏng làm mất kết nối: 10–15 triệu (khoản 5).","truyen tin bao chay ket noi"],
+    ["Môi trường","Không có giấy phép môi trường (thuộc thẩm quyền cấp phép của UBND cấp tỉnh)","Điểm c khoản 2 Điều 14","NĐ 412/2026/NĐ-CP",200,400,"Cơ sở thuộc thẩm quyền cấp phép của Bộ Nông nghiệp và Môi trường: 400–600 triệu (điểm c khoản 3 Điều 14).","giay phep moi truong gpmt"],
+    ["Môi trường","Thực hiện không đúng, không đầy đủ nội dung giấy phép môi trường (GPMT do UBND cấp tỉnh cấp)","Điểm b khoản 2 Điều 11","NĐ 412/2026/NĐ-CP",30,40,"Không công khai giấy phép môi trường: 15–20 triệu (điểm a).","giay phep moi truong thuc hien noi dung"],
+    ["Môi trường","Không vận hành, vận hành không thường xuyên hoặc sai quy trình công trình xử lý chất thải (GPMT do UBND cấp tỉnh cấp)","Điểm d khoản 2 Điều 11","NĐ 412/2026/NĐ-CP",250,300,"","he thong xu ly nuoc thai khi thai van hanh"],
+    ["Môi trường","Lắp đặt đường ống, đường thải không đúng giấy phép để xả chất thải không qua xử lý (GPMT do UBND cấp tỉnh cấp)","Điểm đ khoản 2 Điều 11","NĐ 412/2026/NĐ-CP",600,800,"","bypass duong ong xa thai len"],
+    ["Môi trường","Không đăng ký môi trường (thuộc thẩm quyền UBND cấp xã)","Điểm c khoản 1 Điều 9","NĐ 412/2026/NĐ-CP",15,25,"Thuộc thẩm quyền UBND cấp tỉnh: 40–60 triệu (điểm c khoản 2). Cơ sở đã vận hành mà không đăng ký môi trường còn bị xem xét theo khoản 1 Điều 14.","dang ky moi truong"],
+    ["Môi trường","Không thực hiện đúng cam kết, phương án thu gom, xử lý chất thải trong đăng ký môi trường (UBND cấp xã)","Điểm a khoản 1 Điều 9","NĐ 412/2026/NĐ-CP",5,10,"Đăng ký tại UBND cấp tỉnh: 20–30 triệu (điểm a khoản 2).","dang ky moi truong cam ket"],
+    ["Môi trường","Không thực hiện quan trắc nước thải, bụi, khí thải định kỳ (cơ sở thuộc thẩm quyền UBND cấp tỉnh)","Điểm b khoản 3 Điều 16","NĐ 412/2026/NĐ-CP",80,100,"Quan trắc không đúng, không đầy đủ thông số, vị trí, tần suất: 60–80 triệu (điểm a). Cơ sở thuộc thẩm quyền Bộ: 80–120 triệu (khoản 4).","quan trac moi truong dinh ky nuoc thai khi thai bui"],
+    ["Môi trường","Không có hệ thống quan trắc nước thải, bụi, khí thải tự động, liên tục theo quy định","Điểm d khoản 1 Điều 16","NĐ 412/2026/NĐ-CP",150,200,"Lắp đặt không đúng thời hạn: 50–60 triệu (điểm a).","quan trac tu dong lien tuc"],
+    ["Môi trường","Không bố trí sàn thao tác an toàn tại vị trí lấy mẫu nước thải, bụi, khí thải","Khoản 6 Điều 16","NĐ 412/2026/NĐ-CP",60,80,"","san thao tac lo lay mau ong khoi"],
+    ["Môi trường","Xả nước thải vượt quy chuẩn kỹ thuật","Điều 18","NĐ 412/2026/NĐ-CP",0.3,0.5,"Dưới 1,1 lần: phạt cảnh cáo (điểm a khoản 1). Từ 1,1 đến dưới 1,5 lần, lưu lượng dưới 5 m³/ngày: 300–500 nghìn (điểm a khoản 2). Mức phạt tăng theo lưu lượng và số lần vượt.","nuoc thai vuot quy chuan xa thai","Cảnh cáo hoặc từ 300 nghìn"],
+    ["Môi trường","Xả khí thải vượt quy chuẩn kỹ thuật","Điều 20","NĐ 412/2026/NĐ-CP",5,10,"Dưới 1,1 lần: phạt cảnh cáo (điểm a khoản 1). Từ 1,1 đến dưới 1,5 lần, lưu lượng dưới 500 Nm³/giờ: 5–10 triệu (điểm a khoản 2). Mức phạt tăng theo lưu lượng và số lần vượt.","khi thai bui ong khoi vuot quy chuan","Cảnh cáo hoặc từ 5 triệu"],
+    ["Môi trường","Gây tiếng ồn vượt quy chuẩn kỹ thuật","Điều 22","NĐ 412/2026/NĐ-CP",1,5,"Vượt dưới 2 dBA: phạt cảnh cáo (khoản 1). Vượt từ 2 đến dưới 5 dBA: 1–5 triệu (khoản 2). Mức phạt tăng theo mức vượt.","tieng on vuot quy chuan","Cảnh cáo hoặc từ 1 triệu"],
+    ["Môi trường","Pha loãng nước thải, khí thải sau xử lý trước khi xả để đạt quy chuẩn","Khoản 9 Điều 15","NĐ 412/2026/NĐ-CP",400,500,"","pha loang nuoc thai"],
+    ["Môi trường","Xả trái phép nước thải vào hệ thống thoát nước mưa của KCN, cụm công nghiệp","Điểm e khoản 5 Điều 15","NĐ 412/2026/NĐ-CP",150,200,"","nuoc mua nuoc thai kcn dau noi"],
+    ["Môi trường","Cơ sở trong KCN không xử lý sơ bộ hoặc đấu nối nước thải vượt từ 1,1 lần tiêu chuẩn đầu vào của trạm xử lý tập trung","Điểm c khoản 5 Điều 15","NĐ 412/2026/NĐ-CP",25,30,"Không đấu nối nước thải vào hệ thống xử lý tập trung: 30–40 triệu (điểm d).","dau noi kcn xu ly so bo"],
+    ["Môi trường","Cơ sở trong KCN không có hệ thống quản lý môi trường theo quy định","Điểm b khoản 5 Điều 15","NĐ 412/2026/NĐ-CP",20,25,"Không bố trí nhân sự phụ trách bảo vệ môi trường (khi phải có): 10–20 triệu (điểm a).","he thong quan ly moi truong iso 14001 nhan su moi truong"],
+    ["Môi trường","Chất thải nguy hại: không phân định, phân loại; không ký hợp đồng chuyển giao với đơn vị có giấy phép; bao bì, khu lưu giữ không đạt yêu cầu","Khoản 3 Điều 30","NĐ 412/2026/NĐ-CP",40,50,"","chat thai nguy hai ctnh phan loai kho luu giu hop dong"],
+    ["Môi trường","Chất thải nguy hại: không lưu trữ chứng từ, hồ sơ; không báo khi quá 06 tháng chưa nhận chứng từ; không thu gom, lưu giữ theo quy định","Khoản 2 Điều 30","NĐ 412/2026/NĐ-CP",10,20,"Không báo cáo khi lưu giữ chất thải nguy hại quá 01 năm: 5–10 triệu (khoản 1).","chung tu ctnh chat thai nguy hai"],
+    ["Môi trường","Để lẫn chất thải nguy hại khác loại hoặc lẫn với chất thải thông thường","Khoản 4 Điều 30","NĐ 412/2026/NĐ-CP",10,100,"10–40 triệu (lẫn dưới 10% khối lượng); 40–70 triệu (10% đến dưới 50%); 70–100 triệu (từ 50%).","de lan ctnh chat thai thong thuong"],
+    ["Môi trường","Chuyển giao, bán, cho chất thải nguy hại cho đơn vị không có chức năng xử lý","Khoản 5 Điều 30","NĐ 412/2026/NĐ-CP",10,250,"Tính theo khối lượng: 10–40 triệu (dưới 100 kg) … 220–250 triệu (từ 5.000 kg).","ban ve chai ctnh khong giay phep"],
+    ["Môi trường","Chất thải rắn công nghiệp thông thường: không phân loại tại nguồn; dụng cụ, khu lưu giữ không đạt yêu cầu","Điểm b khoản 1 Điều 26","NĐ 412/2026/NĐ-CP",20,25,"Không dùng biên bản bàn giao cho mỗi lần chuyển giao: 3–5 triệu (điểm a).","chat thai ran cong nghiep thong thuong phan loai"],
+    ["Môi trường","Chuyển giao, bán chất thải rắn công nghiệp thông thường cho đơn vị không có chức năng; đổ, đốt trái quy định","Khoản 4 Điều 26","NĐ 412/2026/NĐ-CP",2,250,"Tính theo khối lượng: 2–5 triệu (dưới 1.000 kg) … 200–250 triệu (từ 100.000 kg).","ban phe lieu ve chai dot rac"],
+    ["Môi trường","Không lập kế hoạch phòng ngừa, ứng phó sự cố chất thải","Điểm a khoản 1 Điều 41","NĐ 412/2026/NĐ-CP",10,30,"Không bố trí lực lượng tại chỗ, không diễn tập ứng phó sự cố chất thải: 50–70 triệu (điểm c).","su co chat thai ung pho tran do"],
+    ["Môi trường","Không lập, không gửi hoặc lập không đúng, không đầy đủ báo cáo công tác bảo vệ môi trường","Khoản 1 Điều 44","NĐ 412/2026/NĐ-CP",5,10,"","bao cao cong tac bao ve moi truong hang nam"],
+    ["Môi trường","Không công khai kết quả quan trắc chất thải theo quy định","Điểm c khoản 3 Điều 44","NĐ 412/2026/NĐ-CP",15,20,"Cung cấp kết quả quan trắc không trung thực cho cơ quan nhà nước: 100–150 triệu (điểm b khoản 4).","cong khai ket qua quan trac"],
+    ["Môi trường","Chậm nộp báo cáo kiểm kê khí nhà kính cấp cơ sở từ 31 đến dưới 91 ngày","Khoản 4 Điều 46","NĐ 412/2026/NĐ-CP",50,80,"Chậm dưới 31 ngày: phạt cảnh cáo (điểm a khoản 1). Chậm trên 91 ngày hoặc không báo cáo trong năm phải nộp: 80–100 triệu (khoản 5).","khi nha kinh kiem ke ghg carbon"],
+    ["Hóa chất","Không khai báo hóa chất nhập khẩu","Khoản 3 Điều 21","NĐ 275/2026/NĐ-CP",20,30,"Khai báo không đính kèm Phiếu an toàn hóa chất (SDS): 5–10 triệu (điểm b khoản 2).","khai bao hoa chat nhap khau"],
+    ["Hóa chất","Đưa hóa chất vào sử dụng, lưu thông mà không phân loại theo quy định","Khoản 2 Điều 26","NĐ 275/2026/NĐ-CP",35,40,"Không dùng GHS (phiên bản 2 năm 2007 trở lên) để phân loại: 25–30 triệu (khoản 1).","phan loai hoa chat ghs"],
+    ["Hóa chất","Không lập Phiếu an toàn hóa chất (SDS) bằng tiếng Việt cho hóa chất nguy hiểm đã đưa vào sử dụng","Khoản 4 Điều 27","NĐ 275/2026/NĐ-CP",15,20,"Không cung cấp SDS cho tổ chức sử dụng hóa chất: 10–15 triệu (khoản 3).","sds msds phieu an toan hoa chat"],
+    ["Hóa chất","Nhà xưởng, kho chứa hóa chất không đạt tiêu chuẩn, quy chuẩn hoặc không phù hợp đặc tính hóa chất","Khoản 1 Điều 31","NĐ 275/2026/NĐ-CP",10,15,"","kho hoa chat nha xuong"],
+    ["Hóa chất","Bao bì, thiết bị chứa không phù hợp; nhãn hóa chất thiếu nội dung, không rõ; không kiểm định thiết bị nghiêm ngặt","Khoản 2 Điều 31","NĐ 275/2026/NĐ-CP",15,20,"Mức phạt cho mỗi hành vi.","nhan hoa chat bao bi ghi nhan"],
+    ["Hóa chất","Trang thiết bị ứng phó sự cố hóa chất không đúng kế hoạch; trang bị bảo hộ cá nhân không đúng chủng loại, số lượng","Khoản 3 Điều 31","NĐ 275/2026/NĐ-CP",20,25,"Mức phạt cho mỗi hành vi.","ppe hoa chat bo tran do eyewash"],
+    ["Hóa chất","Không tổ chức hoặc không cử người huấn luyện an toàn hóa chất định kỳ (nhóm 1, nhóm 2)","Khoản 3 Điều 34","NĐ 275/2026/NĐ-CP",5,30,"Tính theo số người: 5–10 triệu (dưới 10 người) … 25–30 triệu (từ 100 người). Nhóm 3: 3–25 triệu (khoản 2).","huan luyen an toan hoa chat"],
+    ["Hóa chất","Không lưu giữ hồ sơ huấn luyện an toàn hóa chất đủ 03 năm","Khoản 4 Điều 34","NĐ 275/2026/NĐ-CP",10,15,"Lưu không đầy đủ hồ sơ: phạt cảnh cáo (khoản 1).","ho so huan luyen hoa chat"],
+    ["Hóa chất","Không huấn luyện lực lượng ứng phó tại chỗ hoặc không diễn tập ứng phó sự cố hóa chất hằng năm theo kế hoạch","Điểm d khoản 2 Điều 35","NĐ 275/2026/NĐ-CP",20,25,"","dien tap su co hoa chat"],
+    ["Hóa chất","Tồn trữ hóa chất nguy hiểm chưa kê khai hoặc vượt khối lượng kê khai trong Biện pháp phòng ngừa, ứng phó sự cố","Khoản 1 Điều 36","NĐ 275/2026/NĐ-CP",15,20,"","ton tru vuot khoi luong ke khai"],
+    ["Hóa chất","Không xây dựng Biện pháp phòng ngừa, ứng phó sự cố hóa chất mà vẫn đưa dự án vào hoạt động","Điểm g khoản 1 Điều 37","NĐ 275/2026/NĐ-CP",35,40,"Không bổ sung, chỉnh sửa Biện pháp khi có thay đổi: 30–35 triệu (điểm e).","bien phap phong ngua ung pho su co hoa chat"],
+    ["Hóa chất","Không xây dựng Kế hoạch phòng ngừa, ứng phó sự cố hóa chất (hóa chất thuộc danh mục phải lập) mà vẫn hoạt động","Điểm e khoản 2 Điều 37","NĐ 275/2026/NĐ-CP",35,40,"Không điều chỉnh Kế hoạch khi mở rộng, thay đổi công nghệ: 30–35 triệu (điểm đ).","ke hoach phong ngua ung pho su co hoa chat"]];
+  var VB={"NĐ 283/2026/NĐ-CP":["Nghị định 283/2026/NĐ-CP – xử phạt lĩnh vực lao động, bảo hiểm xã hội (hiệu lực 10/9/2026, thay NĐ 12/2022). Tổ chức phạt gấp 2 lần cá nhân (khoản 1 Điều 7).","https://thuvienphapluat.vn/van-ban/Bao-hiem/Decree-283-2026-ND-CP-penalties-for-administrative-violations-against-regulations-on-labour-719911.aspx"],"NĐ 412/2026/NĐ-CP":["Nghị định 412/2026/NĐ-CP – xử phạt lĩnh vực bảo vệ môi trường (hiệu lực 14/11/2026, thay NĐ 45/2022). Tổ chức phạt gấp 2 lần cá nhân (khoản 2 Điều 6).","https://luatvietnam.vn/vi-pham-hanh-chinh/nghi-dinh-412-2026-nd-cp-xu-phat-vi-pham-hanh-chinh-trong-bao-ve-moi-truong-456853-d1.html"],"NĐ 106/2025/NĐ-CP":["Nghị định 106/2025/NĐ-CP – xử phạt lĩnh vực PCCC và CNCH (hiệu lực 01/7/2025), sửa đổi bởi NĐ 69/2026/NĐ-CP (từ 20/4/2026) và NĐ 347/2026/NĐ-CP (từ 15/9/2026). Tổ chức phạt gấp 2 lần cá nhân (khoản 1 Điều 4).","https://thuvienphapluat.vn/van-ban/Vi-pham-hanh-chinh/Decree-106-2025-ND-CP-administrative-penalties-for-violations-against-regulations-on-fire-prevention-658555.aspx"],"NĐ 275/2026/NĐ-CP":["Nghị định 275/2026/NĐ-CP – xử phạt lĩnh vực hóa chất và vật liệu nổ công nghiệp (hiệu lực 25/8/2026, thay NĐ 71/2019). Tổ chức phạt gấp 2 lần cá nhân (khoản 2 Điều 4).","https://luatvietnam.vn/cong-nghiep/nghi-dinh-275-2026-nd-cp-xu-phat-vi-pham-hanh-chinh-trong-hoa-chat-va-vat-lieu-no-439944-d1.html"]};
+  var PCAT=["Tất cả","ATVSLĐ","Sức khỏe","PCCC","Môi trường","Hóa chất","Lao động"],PSUG=["huấn luyện","PPE","kiểm định","lối thoát nạn","bình chữa cháy","chất thải nguy hại","quan trắc","hóa chất","làm thêm giờ"];
+  var pq=h("input",{type:"search",id:"tPq",placeholder:"Gõ hành vi: huấn luyện, PPE, kiểm định, lối thoát nạn, chất thải nguy hại…",autocomplete:"off"}),pf="Tất cả",ps="0",ptabs=h("div",{class:"pchips"}),plist=h("div",{class:"plist"}),pcount=h("p",{class:"pcount"}),
+    psort=h("select",{class:"psort","aria-label":"Sắp xếp"},h("option",{value:"0"},"Thứ tự theo nhóm"),h("option",{value:"1"},"Mức phạt cao → thấp"),h("option",{value:"2"},"Mức phạt thấp → cao")),
+    psug=h("div",{class:"psug"},h("span",null,"Tìm nhanh:"),PSUG.map(function(s){return h("button",{type:"button",onclick:function(){pq.value=s;renderP();pq.focus()}},s)}));
+  psort.addEventListener("change",function(){ps=psort.value;renderP()});
+  function money(v){return v<1?fmtN(v*1000,0)+" nghìn":fmtN(v,v%1?1:0)+" triệu"}
+  function prange(a,b,k){a*=k;b*=k;return a===b?money(a):money(a)+" – "+money(b)}
+  function renderP(){var q=norm(pq.value),qs=q?q.split(" "):[],list=PD.filter(function(x){if(pf!=="Tất cả"&&x[0]!==pf)return false;var z=" "+norm(x[0]+" "+x[1]+" "+x[7]+" "+x[2]+" "+x[6]);return qs.every(function(w){return z.indexOf(" "+w)>=0})});
+    if(ps!=="0"){list=list.slice().sort(function(a,b){return ps==="1"?(b[5]-a[5])||(b[4]-a[4]):(a[4]-b[4])||(a[5]-b[5])})}
+    fill(ptabs,PCAT.map(function(t){var n=t==="Tất cả"?PD.length:PD.filter(function(x){return x[0]===t}).length;return h("button",{type:"button",class:"pc"+(pf===t?" on":""),onclick:function(){pf=t;renderP()}},t+" · "+n)}));
+    pcount.textContent=list.length?(list.length+" hành vi"+(q?" khớp với “"+pq.value.trim()+"”":"")+(pf!=="Tất cả"?" trong nhóm "+pf:"")):"";
+    if(!list.length){fill(plist,[h("p",{class:"pempty"},"Không tìm thấy. Thử từ khóa ngắn hơn, ví dụ: huấn luyện, bình chữa cháy, nước thải, hóa chất.")]);return}
+    fill(plist,list.map(function(x){var vb=VB[x[3]],nld=x[9]==="nld";return h("div",{class:"pit"},
+      h("div",{class:"pmeta"},h("span",{class:"ptag"},x[0]),h("span",null,x[2]+" · "+x[3])),
+      h("div",{class:"ptt"},x[1]),
+      nld?h("div",{class:"pmn"},h("div",null,h("span",null,"Người lao động"),h("b",null,prange(x[4],x[5],1)))):
+      h("div",{class:"pmn"},h("div",null,h("span",null,"Cá nhân"),h("b",null,x[8]||prange(x[4],x[5],1))),h("div",null,h("span",null,"Tổ chức (×2)"),h("b",null,x[8]?"Gấp 2 lần cá nhân":prange(x[4],x[5],2)))),
+      x[6]?h("p",{class:"pnote"},x[6]):null,
+      h("a",{class:"psrc",href:vb[1],target:"_blank",rel:"noopener",title:vb[0]},"Xem văn bản "+x[3]+" ↗"))}))}
+  pq.addEventListener("input",renderP);renderP();
+  var t0=h("div",{class:"tool wide"},h("p",{class:"eyebrow"},"00 · Pháp lý"),h("h3",null,"Tra cứu mức xử phạt HSE"),
+    h("p",{class:"tsub"},"Tìm nhanh mức phạt hành chính cho "+PD.length+" hành vi vi phạm thường gặp ở nhà máy: an toàn vệ sinh lao động, sức khỏe người lao động, PCCC, bảo vệ môi trường, hóa chất và thời giờ làm việc. Cập nhật theo các nghị định xử phạt đang có hiệu lực tháng 11/2026."),
+    h("div",{class:"psearch"},pq,psort),psug,ptabs,pcount,plist,
+    h("div",{class:"pvb"},h("p",{class:"pvbt"},"Căn cứ pháp lý"),Object.keys(VB).map(function(k){return h("a",{href:VB[k][1],target:"_blank",rel:"noopener"},VB[k][0]+" ↗")})),
+    h("p",{class:"cite"},"Mức phạt ghi trong nghị định là mức cho cá nhân; tổ chức (doanh nghiệp) bị phạt gấp 2 lần, trừ hành vi chỉ áp dụng cho người lao động. Ngoài phạt tiền còn có thể bị đình chỉ hoạt động, tước giấy phép và buộc khắc phục hậu quả. Với các lỗi PCCC, nhiều hành vi bị phạt gấp 2 lần nếu để xảy ra cháy. Đây là bảng tóm tắt các hành vi phổ biến, không thay thế văn bản pháp luật: luôn đối chiếu nguyên văn điều khoản trước khi áp dụng."));
+   
+  var hrs=num("tHrs","vd 1200000"),rec=num("tRec","0"),lti=num("tLti","0"),days=num("tDays","0");
+  var emp=num("tEmp","Số lao động"),hpd=num("tHpd","8",8),dpy=num("tDpy","Ngày/năm",300);
+  var res=h("div",{class:"res"});
+  function calc1(){
+    var H=+hrs.value||0,R=+rec.value||0,Li=+lti.value||0,D=+days.value||0;
+    var it=function(v,l,n){return h("div",null,h("span",null,l),h("b",null,H?fmtN(v):"–"),h("small",null,n))};
+    fill(res,[it(R*200000/H,"TRIR","Ca ghi nhận / 200.000 giờ"),it(Li*200000/H,"LTIR","Ca mất ngày công / 200.000 giờ"),it(Li*1000000/H,"LTIFR","Ca mất ngày công / 1 triệu giờ"),it(D*1000000/H,"Hệ số nặng","Ngày nghỉ / 1 triệu giờ")]);
+  }
+  function est(){var E=+emp.value||0;if(E){hrs.value=Math.round(E*(+hpd.value||8)*(+dpy.value||300));calc1()}}
+  [hrs,rec,lti,days].forEach(function(x){x.addEventListener("input",calc1)});[emp,hpd,dpy].forEach(function(x){x.addEventListener("input",est)});
+  calc1();
+  var t1=h("div",{class:"tool wide"},h("p",{class:"eyebrow"},"01 · Thống kê"),h("h3",null,"Chỉ số tai nạn lao động"),
+    h("p",{class:"tsub"},"Nhập tổng giờ công trong kỳ và số ca tai nạn để tính các chỉ số quốc tế thường dùng trong báo cáo HSE nội bộ và báo cáo cho khách hàng, tập đoàn."),
+    h("div",{class:"fgrid"},fld("Tổng giờ công làm việc",hrs),fld("Ca chấn thương ghi nhận (recordable)",rec),fld("Ca mất ngày công (LTI)",lti),fld("Tổng ngày nghỉ do TNLĐ",days)),
+    h("div",{class:"fgrid"},fld("Chưa có giờ công? Số lao động",emp),fld("Giờ làm/ngày",hpd),fld("Ngày làm/năm",dpy)),
+    res,
+    h("p",{class:"cite"},"TRIR, LTIR theo cách tính của OSHA (Hoa Kỳ), cơ số 200.000 giờ ≈ 100 lao động × 1 năm. LTIFR theo cơ số 1 triệu giờ. Đây là chỉ số quản lý nội bộ, không thay thế báo cáo thống kê tai nạn lao động theo Nghị định 39/2016/NĐ-CP."));
+   
+  var G={"1":["Nhóm 1 – Người quản lý phụ trách công tác ATVSLĐ",16],"2":["Nhóm 2 – Người làm công tác ATVSLĐ",48],"3":["Nhóm 3 – Người làm công việc có yêu cầu nghiêm ngặt về ATVSLĐ",24],"4":["Nhóm 4 – Người lao động khác (kể cả người học nghề, thử việc)",16],"5":["Nhóm 5 – Người làm công tác y tế",56],"6":["Nhóm 6 – An toàn, vệ sinh viên",4]};
+  var sel=h("select",{id:"tGrp"},Object.keys(G).map(function(k){return h("option",{value:k},G[k][0])}));
+  var last=h("input",{type:"date",id:"tLast"}),out2=h("div",{class:"out"});
+  function calc2(){
+    var g=sel.value,first=G[g][1],per=g==="4"?"ít nhất mỗi năm 01 lần":"ít nhất 02 năm 01 lần";
+    var lines=[h("p",null,"Huấn luyện lần đầu: ",h("b",null,"tối thiểu "+first+" giờ"),g==="6"?" (ngoài nội dung đã huấn luyện theo nhóm 4)":" (bao gồm cả thời gian kiểm tra)"),
+      h("p",null,g==="4"?"Huấn luyện định kỳ: ":"Huấn luyện định kỳ (cập nhật): ",h("b",null,per),", thời gian ",h("b",null,"ít nhất "+(first/2)+" giờ")," (50% lần đầu).")];
+    if(last.value){var d=new Date(last.value),n=new Date(d);n.setFullYear(d.getFullYear()+(g==="4"?1:2));var left=Math.round((n-new Date())/864e5);
+      lines.push(h("p",null,"Hạn huấn luyện tiếp theo: ",h("b",null,n.toLocaleDateString("vi-VN")),left>=0?" (còn "+left+" ngày)":" (đã quá hạn "+(-left)+" ngày)"))}
+    fill(out2,lines);
+  }
+  sel.addEventListener("change",calc2);last.addEventListener("input",calc2);calc2();
+  var t2=h("div",{class:"tool"},h("p",{class:"eyebrow"},"02 · Huấn luyện"),h("h3",null,"Thời gian huấn luyện ATVSLĐ"),
+    h("p",{class:"tsub"},"Chọn nhóm đối tượng để xem thời gian huấn luyện tối thiểu, chu kỳ định kỳ và hạn huấn luyện tiếp theo."),
+    h("div",{class:"fgrid"},fld("Nhóm huấn luyện",sel),fld("Ngày cấp chứng nhận / thẻ gần nhất",last)),out2,
+    h("p",{class:"cite"},"Căn cứ: Điều 17, Điều 19 và Điều 21 Nghị định 44/2016/NĐ-CP. Nhóm 3 được cấp Thẻ an toàn; hạn tính từ ngày Giấy chứng nhận / Thẻ an toàn có hiệu lực."));
+   
+  var nLd=num("tNld","vd 450"),c36=h("input",{type:"checkbox",id:"tC36"}),c37=h("input",{type:"checkbox",id:"tC37"}),out3=h("div",{class:"out"});
+  function calc3(){
+    var N=+nLd.value||0;if(!N){fill(out3,[h("p",null,"Nhập số lao động để xem yêu cầu.")]);return}
+    var a,y;
+    if(c36.checked)a=N<50?"ít nhất 01 người làm công tác ATVSLĐ bán chuyên trách":N<300?"ít nhất 01 người chuyên trách":N<1000?"ít nhất 02 người chuyên trách":"phòng ATVSLĐ hoặc ít nhất 03 người chuyên trách";
+    else a=N<300?"ít nhất 01 người làm công tác ATVSLĐ bán chuyên trách":N<1000?"ít nhất 01 người chuyên trách":"phòng ATVSLĐ hoặc ít nhất 02 người chuyên trách";
+    if(c37.checked)y=N<300?"ít nhất 01 người trình độ trung cấp ngành y":N<500?"ít nhất 01 bác sĩ hoặc y sỹ và 01 người trung cấp ngành y":N<1000?"ít nhất 01 bác sĩ và mỗi ca làm việc phải có 01 người trung cấp ngành y":"tổ chức cơ sở khám bệnh, chữa bệnh theo quy định của pháp luật";
+    else y=N<500?"ít nhất 01 người trình độ trung cấp ngành y":N<1000?"ít nhất 01 y sỹ và 01 người trung cấp ngành y":"ít nhất 01 bác sĩ và 01 người trung cấp ngành y";
+    fill(out3,[h("p",null,"Bộ phận ATVSLĐ: ",h("b",null,a),"."),h("p",null,"Bộ phận y tế: ",h("b",null,y),"."),
+      h("p",null,"Mạng lưới an toàn, vệ sinh viên: ",h("b",null,"mỗi tổ sản xuất phải có ít nhất 01 an toàn, vệ sinh viên"),".")]);
+  }
+  [nLd,c36,c37].forEach(function(x){x.addEventListener("input",calc3);x.addEventListener("change",calc3)});calc3();
+  var t3=h("div",{class:"tool"},h("p",{class:"eyebrow"},"03 · Tổ chức"),h("h3",null,"Nhân sự an toàn và y tế theo quy mô"),
+    h("p",{class:"tsub"},"Nhập số lao động và chọn ngành nghề để xem số người làm công tác ATVSLĐ và y tế tối thiểu."),
+    h("div",{class:"fgrid"},fld("Tổng số lao động",nLd)),
+    h("label",{class:"chk"},c36,h("span",null,"Ngành khai khoáng, sản xuất than cốc, sản phẩm dầu mỏ tinh chế, hóa chất, kim loại, xây dựng, đóng và sửa chữa tàu, sản xuất và phân phối điện (khoản 1 Điều 36)")),
+    h("label",{class:"chk"},c37,h("span",null,"Ngành chế biến thực phẩm, khai khoáng, dệt may, da giày, than cốc, hóa chất, cao su, nhựa, tái chế, vệ sinh môi trường, kim loại, đóng tàu, vật liệu xây dựng (khoản 1 Điều 37)")),
+    out3,
+    h("p",{class:"cite"},"Căn cứ: Điều 36, Điều 37 Nghị định 39/2016/NĐ-CP; Điều 74 Luật An toàn, vệ sinh lao động 2015. Danh mục ngành ở trên được rút gọn – xem nguyên văn trong Nghị định. Không bố trí được người làm y tế thì phải hợp đồng với cơ sở khám bệnh, chữa bệnh đủ điều kiện (khoản 5 Điều 37)."));
+   
+  var LK=["1 – Hiếm khi","2 – Khó xảy ra","3 – Có thể xảy ra","4 – Thường xảy ra","5 – Gần như chắc chắn"],SV=["1 – Không đáng kể","2 – Nhẹ (sơ cứu)","3 – Trung bình (mất ngày công)","4 – Nghiêm trọng (thương tật)","5 – Thảm họa (tử vong)"];
+  var sL=h("select",{id:"tRL"},LK.map(function(t,i){return h("option",{value:i+1},t)})),sS=h("select",{id:"tRS"},SV.map(function(t,i){return h("option",{value:i+1},t)}));
+  var mx=h("div",{class:"rmx"}),out4=h("div",{class:"out"});
+  function lvl(v){return v>=15?["Rất cao","r4","Dừng công việc, chỉ làm tiếp khi đã giảm rủi ro"]:v>=10?["Cao","r3","Phải có biện pháp kiểm soát trước khi làm, cấp quản lý phê duyệt"]:v>=5?["Trung bình","r2","Kiểm soát bổ sung trong thời gian xác định, theo dõi"]:["Thấp","r1","Chấp nhận được, duy trì biện pháp hiện có"]}
+  function calc4(){var a=+sL.value,c=+sS.value,v=a*c,L=lvl(v),cells=[];
+    for(var y=5;y>=1;y--){cells.push(h("span",{class:"rax"},y));for(var x=1;x<=5;x++){var k=x*y;cells.push(h("span",{class:"rc "+lvl(k)[1]+(x===c&&y===a?" on":"")},k))}}
+    cells.push(h("span",{class:"rax"},""));for(var x2=1;x2<=5;x2++)cells.push(h("span",{class:"rax"},x2));
+    fill(mx,cells);fill(out4,[h("p",null,"Điểm rủi ro: ",h("b",null,a+" × "+c+" = "+v)," – mức ",h("b",null,L[0]),"."),h("p",null,L[2]+".")]);}
+  sL.addEventListener("change",calc4);sS.addEventListener("change",calc4);calc4();
+  var t4=h("div",{class:"tool"},h("p",{class:"eyebrow"},"04 · Đánh giá rủi ro"),h("h3",null,"Ma trận rủi ro 5 × 5"),
+    h("p",{class:"tsub"},"Chọn khả năng xảy ra và mức độ hậu quả để tính điểm rủi ro (khả năng × hậu quả)."),
+    h("div",{class:"fgrid"},fld("Khả năng xảy ra",sL),fld("Mức độ hậu quả",sS)),h("div",{class:"rwrap"},h("div",{class:"rlab"},"Khả năng ↑ · Hậu quả →"),mx),out4,
+    h("p",{class:"cite"},"Thang 5 × 5 và các ngưỡng 1–4 / 5–9 / 10–14 / 15–25 là cách phân loại phổ biến; hãy điều chỉnh theo quy trình đánh giá rủi ro của đơn vị."));
+   
+  var nRows=h("div",{class:"nrows"}),out5=h("div",{class:"out"});
+  function nRow(L,hh){var a=num("",'dBA',L),b=num("",'giờ',hh);var r=h("div",{class:"nrow"},fld("Mức ồn (dBA)",a),fld("Thời gian (giờ)",b),h("button",{class:"btn-o sm",type:"button",onclick:function(){r.remove();calc5()}},"✕"));[a,b].forEach(function(x){x.addEventListener("input",calc5)});return r}
+  function tAllow(L){return 8/Math.pow(2,(L-85)/3)}
+  function fmtT(hh){return hh>=1?fmtN(hh,2)+" giờ":hh*60>=1?fmtN(hh*60,1)+" phút":fmtN(hh*3600,0)+" giây"}
+  function calc5(){var rows=[].slice.call(nRows.querySelectorAll(".nrow")),D=0,E=0,T=0,mxL=0,lines=[];
+    rows.forEach(function(r){var i=r.querySelectorAll("input"),L=+i[0].value,t=+i[1].value;if(!L||!t)return;mxL=Math.max(mxL,L);D+=t/tAllow(L);E+=t*Math.pow(10,L/10);T+=t});
+    if(!T){fill(out5,[h("p",null,"Nhập mức ồn và thời gian tiếp xúc.")]);return}
+    var leq8=10*Math.log10(E/8);
+    lines.push(h("p",null,"Liều tiếp xúc: ",h("b",null,fmtN(D*100,0)+"%"),D>1?" – VƯỢT mức cho phép":" – trong giới hạn"," (≤ 100%)."));
+    lines.push(h("p",null,"Mức tương đương quy về 8 giờ: ",h("b",null,fmtN(leq8,1)+" dBA")," (giới hạn 85 dBA)."));
+    if(mxL)lines.push(h("p",null,"Ở "+mxL+" dBA, thời gian tiếp xúc tối đa: ",h("b",null,mxL>=115?"không được phép":fmtT(tAllow(mxL))),"."));
+    if(mxL>=115)lines.push(h("p",null,h("b",null,"Mức ồn ≥ 115 dBA không được phép tại bất kỳ thời điểm nào.")));
+    fill(out5,lines)}
+  nRows.append(nRow(88,4),nRow(80,4));calc5();
+  var t5=h("div",{class:"tool"},h("p",{class:"eyebrow"},"05 · Môi trường lao động"),h("h3",null,"Tiếng ồn: liều tiếp xúc"),
+    h("p",{class:"tsub"},"Nhập từng mức ồn và thời gian tiếp xúc trong ca để tính liều tiếp xúc và mức tương đương 8 giờ."),
+    nRows,h("button",{class:"btn-o sm",type:"button",onclick:function(){nRows.append(nRow("",""));calc5()}},"+ Thêm mức ồn"),out5,
+    h("p",{class:"cite"},"Căn cứ: QCVN 24:2016/BYT – 85 dBA cho 8 giờ, mỗi khi tăng 3 dBA thời gian cho phép giảm một nửa; mức cực đại không vượt 115 dBA. Liều tổng tính theo Σ (thời gian thực tế ÷ thời gian cho phép)."));
+   
+  var CH={"":["Tự nhập",""],"tol":["Toluen",92.14],"xyl":["Xylen",106.17],"ben":["Benzen",78.11],"ace":["Axeton",58.08],"nh3":["Amoniac (NH₃)",17.03],"co":["Cacbon monoxit (CO)",28.01],"h2s":["Hydro sunfua (H₂S)",34.08],"so2":["Lưu huỳnh đioxit (SO₂)",64.07],"cl2":["Clo (Cl₂)",70.9],"ipa":["Isopropanol",60.1]};
+  var sC=h("select",{id:"tChem"},Object.keys(CH).map(function(k){return h("option",{value:k},CH[k][0]+(CH[k][1]?" – M = "+CH[k][1]:""))}));
+  var mw=num("tMw","g/mol"),ppm=num("tPpm","ppm"),mg=num("tMg","mg/m³"),tc=num("tTc","°C",25),out6=h("div",{class:"out"});
+  function vm(){var t=+tc.value;return 22.414*(273.15+(isFinite(t)?t:25))/273.15}
+  function p2m(){var M=+mw.value;if(M&&ppm.value!==""){mg.value=+(+ppm.value*M/vm()).toFixed(3)}note6()}
+  function m2p(){var M=+mw.value;if(M&&mg.value!==""){ppm.value=+(+mg.value*vm()/M).toFixed(3)}note6()}
+  function note6(){fill(out6,[h("p",null,"Thể tích mol ở "+(tc.value||25)+" °C, 1 atm: ",h("b",null,fmtN(vm(),2)+" L/mol"),". mg/m³ = ppm × M ÷ "+fmtN(vm(),2)+".")])}
+  sC.addEventListener("change",function(){if(CH[sC.value][1]){mw.value=CH[sC.value][1];p2m()}});ppm.addEventListener("input",p2m);mg.addEventListener("input",m2p);mw.addEventListener("input",p2m);tc.addEventListener("input",p2m);note6();
+  var t6=h("div",{class:"tool"},h("p",{class:"eyebrow"},"06 · Hóa chất"),h("h3",null,"Quy đổi ppm ↔ mg/m³"),
+    h("p",{class:"tsub"},"Đổi nồng độ hơi khí độc giữa ppm và mg/m³ để so sánh kết quả đo với giới hạn tiếp xúc."),
+    h("div",{class:"fgrid"},fld("Chất",sC),fld("Khối lượng mol (g/mol)",mw)),h("div",{class:"fgrid"},fld("ppm",ppm),fld("mg/m³",mg),fld("Nhiệt độ (°C)",tc)),out6,
+    h("p",{class:"cite"},"Áp dụng cho chất ở dạng khí/hơi, áp suất 1 atm. Không áp dụng cho bụi, sương mù."));
+   
+  var hL=num("tLadH","m"),out7=h("div",{class:"out"});
+  function calc7(){var H=+hL.value;if(!H){fill(out7,[h("p",null,"Nhập chiều cao điểm tựa thang.")]);return}
+    var d=H/4,len=Math.sqrt(H*H+d*d);fill(out7,[h("p",null,"Chân thang cách tường: ",h("b",null,fmtN(d,2)+" m")," (tỉ lệ 1 : 4, góc ≈ 75,5°)."),
+      h("p",null,"Chiều dài thang tối thiểu: ",h("b",null,fmtN(len+1,2)+" m")," (",fmtN(len,2)," m tới điểm tựa + 1 m nhô qua sàn để bám khi lên xuống).")])}
+  hL.addEventListener("input",calc7);calc7();
+  var t7=h("div",{class:"tool"},h("p",{class:"eyebrow"},"07 · Làm việc trên cao"),h("h3",null,"Đặt thang tựa đúng góc"),
+    h("p",{class:"tsub"},"Tính khoảng cách chân thang và chiều dài thang cần dùng theo quy tắc 1 : 4."),
+    h("div",{class:"fgrid"},fld("Chiều cao điểm tựa (m)",hL)),out7,
+    h("p",{class:"cite"},"Quy tắc 1 : 4 và nhô ≥ 1 m là thực hành an toàn phổ biến cho thang tựa (vd. hướng dẫn OSHA). Luôn kê chân thang chắc, cố định đầu thang và giữ 3 điểm tiếp xúc."));
+   
+  var fA=num("tFA","m²"),fN=num("tFN","tầng",1),fH=h("select",{id:"tFH"},[["1","Thấp – văn phòng, nhà ở, lớp học"],["2","Trung bình – kho, xưởng thông thường, cửa hàng"],["3","Cao – kho/xưởng nhiều vật liệu dễ cháy, xăng dầu, hóa chất"]].map(function(o){return h("option",{value:o[0]},o[1])}));
+  var fC=h("select",{id:"tFC"},[["A","Loại A – chất rắn (gỗ, giấy, vải, nhựa)"],["B","Loại B – chất lỏng dễ cháy (xăng, dầu, dung môi)"]].map(function(o){return h("option",{value:o[0]},o[1])})),out8=h("div",{class:"out"});
+  fH.value="2";
+  var FT={A:{1:["2-A",20,300],2:["3-A",20,150],3:["4-A",15,100]},B:{1:["55B",15,300],2:["144B",15,150],3:["233B",15,100]}};
+  function calc8(){var A=+fA.value,N=Math.max(1,Math.round(+fN.value||1)),r=FT[fC.value][fH.value];
+    if(!A){fill(out8,[h("p",null,"Nhập diện tích sàn mỗi tầng.")]);return}
+    var per=Math.max(Math.ceil(A/r[2]),A<100?1:2),tot=per*N;
+    fill(out8,[h("p",null,"Số bình tối thiểu: ",h("b",null,per+" bình/tầng"),N>1?" × "+N+" tầng = ":"",N>1?h("b",null,tot+" bình"):null," (mỗi bình bảo vệ tối đa "+r[2]+" m²)."),
+      h("p",null,"Công suất mỗi bình: ",h("b",null,(fC.value==="A"?"tối thiểu ":"")+r[0]),"; khoảng cách di chuyển tới bình gần nhất ",h("b",null,"không quá "+r[1]+" m"),"."),
+      h("p",null,"Nếu mặt bằng có tường ngăn, nhiều phòng hoặc lối đi dài, cần thêm bình để mọi điểm đều trong phạm vi "+r[1]+" m.")])}
+  [fA,fN,fH,fC].forEach(function(x){x.addEventListener("input",calc8);x.addEventListener("change",calc8)});calc8();
+  var t8=h("div",{class:"tool"},h("p",{class:"eyebrow"},"08 · PCCC"),h("h3",null,"Tính số bình chữa cháy"),
+    h("p",{class:"tsub"},"Tính số bình chữa cháy xách tay tối thiểu theo diện tích, mức nguy hiểm cháy và loại đám cháy."),
+    h("div",{class:"fgrid"},fld("Diện tích sàn mỗi tầng (m²)",fA),fld("Số tầng",fN)),h("div",{class:"fgrid"},fld("Mức nguy hiểm cháy",fH),fld("Loại đám cháy chính",fC)),out8,
+    h("p",{class:"cite"},"Căn cứ: TCVN 7435-1:2004 (ISO 11602-1) – Bảng 1, Bảng 2, mục 7.2, 7.3: mỗi tầng ít nhất 02 bình (tầng dưới 100 m² có thể 01 bình); TCVN 3890:2023 dẫn chiếu tiêu chuẩn này. Công suất (vd. 2-A, 55B) ghi trên nhãn bình. Số lượng cuối cùng theo thiết kế PCCC được thẩm duyệt."));
+   
+  var PPE_T=[
+    ["han","Hàn điện, hàn hơi, cắt kim loại",["weld","heat","foot","cut","fume"]],
+    ["mai","Mài, cắt cầm tay (máy mài, cưa)",["eye","face","noise","dust","cut","foot"]],
+    ["may","Vận hành máy (đột dập, ép, tiện, CNC)",["eye","noise","foot","rot"]],
+    ["baotri","Bảo trì, sửa chữa cơ khí",["head","eye","cut","foot","slip"]],
+    ["dienha","Làm việc với điện hạ thế (≤ 1000 V)",["elv","head","eye","arc"]],
+    ["diencao","Làm việc với điện trung, cao thế",["ehv","head","arc","fall"]],
+    ["caoh","Làm việc trên cao từ 2 m",["fall","head","foot"]],
+    ["hoachat","Pha chế, sang chiết hóa chất",["chem","eye","face","vapor","body","foot"]],
+    ["son","Phun sơn, sơn phủ",["vapor","eye","body","chem"]],
+    ["vesinh","Vệ sinh công nghiệp, hóa chất tẩy rửa",["chem","eye","slip","foot"]],
+    ["kgh","Vào không gian hạn chế (bồn, bể, hầm)",["conf","head","fall","vapor"]],
+    ["kho","Kho, bốc xếp hàng hóa",["foot","cut","head","vis"]],
+    ["xenang","Lái xe nâng, làm việc khu vực xe nâng",["vis","foot","head"]],
+    ["nuocthai","Vận hành hệ thống xử lý nước thải",["bio","chem","slip","vapor","foot"]],
+    ["lab","Phòng thí nghiệm, QC",["eye","chem","body"]],
+    ["bep","Bếp ăn tập thể",["heat","cut","slip"]],
+    ["xaydung","Thi công, cải tạo nhà xưởng, ngoài trời",["head","foot","vis","sun","cut","dust"]]
+  ];
+  var PPE_C=[["dust","Bụi"],["noise","Ồn ≥ 85 dBA"],["vapor","Hơi khí độc, dung môi"],["chem","Hóa chất bắn tóe"],["heat","Nóng, tia lửa"],["slip","Sàn trơn, ướt"],["fall","Trên cao ≥ 2 m"],["elv","Có điện"],["head","Vật rơi, va đập"],["vis","Xe nâng, phương tiện"],["sun","Ngoài trời nắng"],["cut","Vật sắc cạnh"],["bio","Tác nhân sinh học"],["conf","Không gian hạn chế"]];
+  var pT=h("select",{id:"tPT"},[h("option",{value:""},"Chọn công việc")].concat(PPE_T.map(function(t){return h("option",{value:t[0]},t[1])})));
+  var pE=h("select",{id:"tPE"},[["1","Thấp – thỉnh thoảng, thời gian ngắn"],["2","Trung bình – thường xuyên, có kiểm soát"],["3","Cao – liên tục hoặc nồng độ, cường độ lớn"],["4","Khẩn cấp – sự cố tràn đổ, rò rỉ"]].map(function(o){return h("option",{value:o[0]},o[1])}));
+  pE.value="2";
+  var pOn={},pChips=h("div",{class:"pchips"}),out10=h("div",{class:"ppe-out"}),pTxt="";
+  PPE_C.forEach(function(c){var b=h("button",{type:"button",class:"chip pc","aria-pressed":"false",onclick:function(){pOn[c[0]]=!pOn[c[0]];b.classList.toggle("on",pOn[c[0]]);b.setAttribute("aria-pressed",pOn[c[0]]?"true":"false");calc10()}},c[1]);pChips.appendChild(b)});
+  function calc10(){
+    var t=null,i;for(i=0;i<PPE_T.length;i++)if(PPE_T[i][0]===pT.value)t=PPE_T[i];
+    if(!t){fill(out10,[h("p",{class:"cite"},"Chọn công việc và đánh dấu điều kiện làm việc để xem danh sách PPE đề xuất.")]);pTxt="";return}
+    var F={},E=+pE.value;t[2].forEach(function(k){F[k]=1});Object.keys(pOn).forEach(function(k){if(pOn[k])F[k]=1});
+    if(F.weld||F.arc||F.chem||F.dust)F.eye=1;var LAB=t[0]==="lab",BEP=t[0]==="bep";
+    if(F.ehv)F.elv=1;
+    var G={},W=[];
+    function add(g,n,s){(G[g]=G[g]||[]).push([n,s||""])}
+     
+    if(F.elv)add("Đầu","Mũ an toàn cách điện, không lỗ thông gió","EN 50365 (điện ≤ 1000 V); QCVN 06:2012/BLĐTBXH");
+    else if(F.head||F.fall||F.conf||F.vis)add("Đầu",F.fall?"Mũ an toàn có quai cài cằm 3 hoặc 4 điểm":"Mũ an toàn công nghiệp","QCVN 06:2012/BLĐTBXH; EN 397");
+    if(F.sun)add("Đầu","Vành che gáy, khăn che nắng gắn mũ","Chống tia UV, say nắng");
+     
+    if(F.weld)add("Mắt và mặt","Mặt nạ hàn, kính lọc số 9–13 (hoặc mặt nạ tự động tối)","QCVN 27:2016/BLĐTBXH; QCVN 28:2016/BLĐTBXH; EN 175, EN 169, EN 379");
+    if(F.arc)add("Mắt và mặt","Tấm che mặt chống hồ quang điện","IEC 61482; chọn theo năng lượng sự cố cal/cm²");
+    if(F.chem)add("Mắt và mặt",E>=2?"Kính chụp kín chống hóa chất + tấm che mặt":"Kính chụp kín chống hóa chất","EN 166 (ký hiệu 3: giọt bắn chất lỏng)");
+    else if(F.eye&&!F.weld)add("Mắt và mặt",F.face||E>=3?"Kính bảo hộ + tấm che mặt chống va đập":"Kính bảo hộ có che cạnh","EN 166 (ký hiệu F/B: va đập)");
+     
+    if(F.noise){if(E>=3)add("Thính giác","Nút tai + chụp tai (bảo vệ kép)","EN 352; ồn > 100 dBA hoặc thời gian dài");
+      else add("Thính giác","Nút tai hoặc chụp tai, SNR ≥ 25 dB","EN 352-1, EN 352-2");
+      W.push("Ồn: đo tiếng ồn, ghi tên khu vực bắt buộc đeo bảo vệ thính giác, khám thính lực định kỳ.")}
+     
+    if(F.conf&&(E>=3||F.vapor))add("Hô hấp","Mặt nạ cấp khí độc lập (SCBA) hoặc cấp khí từ xa khi không đảm bảo oxy, khí độc","EN 137; chỉ dùng khi có giấy phép vào và người giám sát");
+    else if(F.vapor){if(E>=4)add("Hô hấp","Mặt nạ cấp khí độc lập (SCBA)","EN 137 – sự cố rò rỉ, nồng độ chưa xác định");
+      else if(E>=3)add("Hô hấp","Mặt nạ toàn mặt + phin lọc hơi hữu cơ/khí (A2, B, E, K theo SDS)","QCVN 10:2012/BLĐTBXH; EN 136, EN 14387");
+      else add("Hô hấp","Bán mặt nạ + phin lọc phù hợp chất (A1 hơi hữu cơ, B khí vô cơ, E axit, K amoniac)","QCVN 10:2012/BLĐTBXH; EN 140, EN 14387")}
+    if(F.fume||F.dust||F.bio){var lv=E>=3?"FFP3 (hoặc phin P3)":"FFP2 (hoặc phin P2)";
+      add("Hô hấp",F.fume?"Khẩu trang lọc khói hàn "+lv:F.bio?"Khẩu trang lọc "+lv+" chống giọt bắn, vi sinh":"Khẩu trang lọc bụi "+lv,"QCVN 08:2012/BLĐTBXH; EN 149")}
+    if(G["Hô hấp"]&&G["Hô hấp"].some(function(x){return x[0].indexOf("SCBA")<0}))W.push("Mặt nạ, khẩu trang lọc: kiểm tra độ kín (fit test) khi cấp phát, cạo râu trước khi đeo, thay phin theo khuyến cáo nhà sản xuất.");
+     
+    if(F.elv)add("Tay",F.ehv?"Găng tay cách điện cấp điện áp phù hợp + găng da bảo vệ bên ngoài":"Găng tay cách điện Class 00/0 (≤ 500/1000 V) + găng da bảo vệ","QCVN 24:2014/BLĐTBXH; IEC 60903");
+    if(F.weld)add("Tay","Găng tay da hàn cổ dài","EN 12477");
+    else if(F.heat)add("Tay","Găng tay chịu nhiệt","EN 407");
+    if(F.chem)add("Tay","Găng tay chống hóa chất (nitrile, neoprene, butyl… chọn theo SDS mục 8)","EN ISO 374-1");
+    if(F.bio)add("Tay","Găng tay chống thấm, dùng một lần hoặc nitrile dày","EN ISO 374-5");
+    if(F.cut&&!F.weld)add("Tay",E>=3?"Găng tay chống cắt cấp cao (C trở lên)":"Găng tay chống cắt, chống mài mòn","EN 388 (mức chống cắt A–F)");
+    if(F.rot)W.push("Máy có bộ phận quay (tiện, khoan, phay, trục cuốn): KHÔNG đeo găng tay vải, không mặc đồ rộng, buộc gọn tóc dài.");
+     
+    if(F.elv)add("Chân","Giày hoặc ủng cách điện, mũi composite (không dùng mũi thép)","QCVN 15:2013/BLĐTBXH");
+    if(LAB&&E<4)add("Chân","Giày kín mũi, đế chống trượt","Không đi dép, giày hở mũi trong phòng thí nghiệm");
+    else if(BEP)add("Chân","Giày kín mũi, đế chống trượt (SRC)","EN ISO 20347");
+    else if(F.chem||F.bio)add("Chân","Ủng chống hóa chất, mũi thép","QCVN 36:2019/BLĐTBXH; EN ISO 20345");
+    else if(!F.elv&&(F.foot||F.cut||F.head||F.slip||F.vis||F.fall)){var gS=F.weld?"Giày da mũi thép, cổ cao, đế chịu nhiệt (không dây buộc lộ)":F.slip?"Giày an toàn mũi thép, đế chống trượt (SRC)":"Giày an toàn mũi thép, đế chống đâm xuyên (S3)";add("Chân",gS,"QCVN 36:2019/BLĐTBXH; EN ISO 20345")}
+     
+    if(F.weld)add("Thân thể","Quần áo chống nhiệt và lửa + tạp dề da, ống tay áo da","QCVN 37:2019/BLĐTBXH; EN ISO 11611");
+    else if(BEP)add("Thân thể","Áo dài tay, tạp dề chống thấm","Mũ trùm tóc theo yêu cầu an toàn thực phẩm");
+    else if(F.heat)add("Thân thể","Quần áo chống nhiệt, dài tay","QCVN 37:2019/BLĐTBXH; EN ISO 11612");
+    if(F.arc)add("Thân thể","Quần áo chống hồ quang (arc-rated)","IEC 61482-2");
+    if(LAB&&E<4)add("Thân thể","Áo blouse phòng thí nghiệm dài tay, cài kín","Áo chống hóa chất khi làm với axit, kiềm đặc");
+    else if(F.chem||F.body)add("Thân thể",E>=4?"Bộ quần áo chống hóa chất kín khí, kín chất lỏng (Type 1–3)":E>=3?"Bộ quần áo chống hóa chất Type 3 hoặc 4":"Tạp dề chống hóa chất hoặc áo choàng dài tay","EN 14605, EN 13034");
+    if(F.bio&&!F.chem)add("Thân thể","Áo choàng chống thấm, dùng một lần","EN 14126");
+    if(F.vis)add("Thân thể","Áo phản quang","EN ISO 20471");
+     
+    if(F.fall)add("Chống rơi ngã","Dây an toàn toàn thân + dây treo có giảm chấn + điểm neo chịu lực ≥ 10 kN","QCVN 23:2014/BLĐTBXH; EN 361, EN 355, EN 795");
+    if(F.conf)add("Chống rơi ngã","Dây toàn thân có móc lưng + giá ba chân, tời cứu hộ","EN 361, EN 1496");
+     
+    if(F.elv)W.push("Điện: PPE không thay thế việc cắt điện, khóa và treo thẻ (LOTO), thử không còn điện trước khi làm việc.");
+    if(F.conf)W.push("Không gian hạn chế: bắt buộc giấy phép vào, đo khí (O₂, khí cháy, H₂S, CO) liên tục, có người giám sát bên ngoài và phương án cứu hộ.");
+    if(F.fall)W.push("Trên cao: ưu tiên lan can, sàn thao tác; kiểm tra dây an toàn trước mỗi lần dùng; có phương án giải cứu người treo trên dây.");
+    if(F.chem||F.vapor)W.push("Hóa chất: chọn vật liệu găng tay, loại phin lọc theo mục 8 Phiếu an toàn hóa chất (SDS) của chất đang dùng.");
+    if(F.heat||F.sun)W.push("Nóng: bố trí nước uống, nghỉ giải lao, theo dõi dấu hiệu say nóng.");
+    var ORD=["Đầu","Mắt và mặt","Thính giác","Hô hấp","Tay","Chân","Thân thể","Chống rơi ngã"],cards=[],lines=["PPE đề xuất: "+t[1]+" (mức tiếp xúc: "+pE.options[pE.selectedIndex].text+")"];
+    ORD.forEach(function(g){if(!G[g])return;lines.push(g+":");G[g].forEach(function(x){lines.push("- "+x[0]+(x[1]?" ("+x[1]+")":""))});
+      cards.push(h("div",{class:"ppe-card"},h("p",{class:"ppe-g"},g),G[g].map(function(x){return h("div",{class:"ppe-it"},h("b",null,x[0]),x[1]?h("small",null,x[1]):null)})))});
+    if(W.length){lines.push("Lưu ý:");W.forEach(function(w){lines.push("- "+w)})}
+    pTxt=lines.join("\n");
+    var cp=h("button",{type:"button",class:"chip",onclick:function(){var b=this;function ok(){b.textContent="Đã sao chép"}try{navigator.clipboard.writeText(pTxt).then(ok,function(){})}catch(_){}}},"Sao chép danh sách");
+    fill(out10,[h("div",{class:"ppe-grid"},cards),W.length?h("div",{class:"out"},W.map(function(w){return h("p",null,w)})):null,h("div",{class:"ppe-act"},cp)].filter(Boolean));
+  }
+  pT.addEventListener("change",calc10);pE.addEventListener("change",calc10);calc10();
+  var t10=h("div",{class:"tool wide"},h("p",{class:"eyebrow"},"10 · PPE"),h("h3",null,"Chọn phương tiện bảo vệ cá nhân"),
+    h("p",{class:"tsub"},"Chọn công việc, điều kiện làm việc và mức tiếp xúc để xem danh sách PPE cần trang cấp theo từng bộ phận cơ thể, kèm quy chuẩn Việt Nam và tiêu chuẩn tham chiếu."),
+    h("p",{class:"ppe-hoc"},h("b",null,"PPE là lớp bảo vệ cuối cùng."),"Trước khi chọn PPE, ưu tiên: loại bỏ mối nguy → thay thế → biện pháp kỹ thuật (che chắn, hút cục bộ) → biện pháp hành chính (quy trình, giấy phép, luân phiên)."),
+    h("div",{class:"fgrid"},fld("Công việc",pT),fld("Mức tiếp xúc",pE)),
+    h("div",{class:"fld"},h("span",null,"Điều kiện làm việc (chọn thêm nếu có)"),pChips),
+    out10,
+    h("p",{class:"cite"},"Danh sách mang tính tham khảo để lập ma trận PPE; chủng loại cụ thể phải dựa trên đánh giá rủi ro tại vị trí làm việc và SDS. Trang cấp PPE theo Thông tư 25/2022/TT-BLĐTBXH. Không trang cấp hoặc trang cấp PPE không đạt chất lượng: doanh nghiệp bị phạt 6–60 triệu đồng tùy số người (khoản 8 Điều 33 Nghị định 283/2026/NĐ-CP); người lao động không sử dụng PPE đã được cấp: 500.000–1.000.000 đồng (điểm a khoản 1 Điều 33)."));
+   
+  var DB=(function(){
+    var s=20261127;function rnd(){var t=s*16807;s=t-Math.floor(t/2147483647)*2147483647;return s/2147483647}
+    function pick(arr,w){var t=0,i,r;for(i=0;i<w.length;i++)t+=w[i];r=rnd()*t;for(i=0;i<w.length;i++){r-=w[i];if(r<=0)return arr[i]}return arr[arr.length-1]}
+    var TP=["An toàn điện","An toàn máy","An toàn vật tư","An toàn hóa chất","5S","Công thái học","PPE","PCCC","Rác thải","Y tế, sơ cứu","Giao thông nội bộ","Làm việc trên cao","Xe nâng","Nước thải"],TW=[14,12,11,10,10,6,6,5,3,3,3,2,2,1];
+    var AR=["Đóng gói","Pha chế","Chiết rót","Rửa dụng cụ","Hành lang","Bao bì","Cân","Kho nguyên liệu","Kho thành phẩm","Phòng QC","Xưởng sấy","Khu xử lý nước thải"],AW=[13,13,9,8,7,7,6,5,4,3,3,2];
+    var SR=["ATVSV","Đánh giá HSE hàng tháng","Đánh giá ISO nội bộ","Khác"],SW=[45,30,12,13];
+    var OW=["Trưởng ca A","Trưởng ca B","Tổ trưởng Đóng gói","Tổ trưởng Pha chế","Bảo trì cơ điện","Kho vận","QA/QC","Hành chính","Nhà thầu"],OWW=[16,14,13,12,11,8,6,4,4];
+    var iss=[],inc=[],y,m,n,k,last;
+    for(y=2025;y<=2026;y++)for(m=1;m<=12;m++){
+      if(y===2026&&m>11)break;
+      n=10+Math.floor(rnd()*9);last=(y===2026&&m>=10);
+      for(k=0;k<n;k++)iss.push({y:y,m:m,src:pick(SR,SW),tp:pick(TP,TW),ar:pick(AR,AW),ow:pick(OW,OWW),rk:pick(["Cao","Trung bình","Thấp"],[9,80,11]),st:rnd()<(last?(m===11?.45:.8):.97)?"Đã đóng":"Đang thực hiện"});
+      inc.push({y:y,m:m,fat:0,lti:rnd()<.07?1:0,mt:rnd()<.18?1:0,fa:rnd()<.3?1+(rnd()<.3?1:0):0,nm:Math.floor(rnd()*3)});
+    }
+    return{iss:iss,inc:inc,TP:TP,AR:AR,SR:SR}
+  })();
+  var DF={y:2026,m:0,src:""},dbox=h("div",{class:"dsb"});
+  function pct(a,b){return b?Math.round(a*1000/b)/10:0}
+  function donut(parts,title){
+    var tot=parts.reduce(function(a,p){return a+p[1]},0),R=54,C=2*Math.PI*R,off=0,arcs="";
+    parts.forEach(function(p){var L=tot?p[1]/tot*C:0;arcs+="<circle cx='70' cy='70' r='"+R+"' fill='none' stroke='"+p[2]+"' stroke-width='22' stroke-dasharray='"+L+" "+(C-L)+"' stroke-dashoffset='"+(-off)+"' transform='rotate(-90 70 70)'><title>"+p[0]+": "+p[1]+"</title></circle>";off+=L});
+    return h("div",{class:"dsb-card"},h("p",{class:"dsb-t"},title),h("div",{class:"dsb-donut"},
+      h("div",{html:"<svg viewBox='0 0 140 140' width='140' height='140' role='img' aria-label='"+title+"'><circle cx='70' cy='70' r='"+R+"' fill='none' stroke='rgba(255,255,255,.08)' stroke-width='22'/>"+arcs+"<text x='70' y='68' text-anchor='middle' fill='#fff' font-size='24' font-weight='300'>"+tot+"</text><text x='70' y='88' text-anchor='middle' fill='#8a8a8a' font-size='10' letter-spacing='1.5'>VẤN ĐỀ</text></svg>"}),
+      h("ul",{class:"dsb-leg"},parts.map(function(p){return h("li",null,h("i",{style:"background:"+p[2]}),h("span",null,p[0]),h("b",null,p[1]+" · "+pct(p[1],tot)+"%"))}))));
+  }
+  function pyramid(c){
+    var L=[["Tử vong",c.fat,"#E5484D"],["Mất ngày công (LTI)",c.lti,"#F0803C"],["Điều trị y tế (MT)",c.mt,"#FFB43A"],["Sơ cứu (FA)",c.fa,"#FFD58A"],["Suýt xảy ra (Near miss)",c.nm,"#8FB8A8"],["Hành vi, điều kiện không an toàn",c.us,"#3E6A5E"]],sv="",H=46,W=300,i,top,bot,y0;
+    for(i=0;i<L.length;i++){y0=i*(H+4);top=20+i*36;bot=20+(i+1)*36;
+      sv+="<polygon points='"+(240-top)+","+y0+" "+(240+top)+","+y0+" "+(240+bot)+","+(y0+H)+" "+(240-bot)+","+(y0+H)+"' fill='"+L[i][2]+"'><title>"+L[i][0]+": "+L[i][1]+"</title></polygon>";
+      sv+="<text x='240' y='"+(y0+H/2+5)+"' text-anchor='middle' fill='"+(i<4?"#111":"#fff")+"' font-size='12.5' font-weight='600'>"+L[i][0]+"</text>";
+      sv+="<text x='"+(240+bot+14)+"' y='"+(y0+H/2+9)+"' fill='#fff' font-size='26' font-weight='600'>"+L[i][1]+"</text>"}
+    return h("div",{class:"dsb-card dsb-pyr"},h("p",{class:"dsb-t"},"Tháp an toàn (Heinrich)"),h("div",{html:"<svg viewBox='0 0 "+(W+240)+" "+(L.length*(H+4))+"' width='100%' role='img' aria-label='Tháp an toàn'>"+sv+"</svg>"}));
+  }
+  function groupBy(list,key){var o={};list.forEach(function(x){o[x[key]]=(o[x[key]]||0)+1});return Object.keys(o).map(function(k){return[k,o[k]]}).sort(function(a,b){return b[1]-a[1]})}
+  function bars(title,rows,unit){var mx=rows.length?rows[0][1]:1;
+    return h("div",{class:"dsb-card"},h("p",{class:"dsb-t"},title),h("div",{class:"dsb-bars"},rows.map(function(r){return h("div",{class:"dsb-bar"},h("span",{title:r[0]},r[0]),h("div",null,h("i",{style:"width:"+Math.max(2,r[1]/mx*100)+"%"})),h("b",null,r[1]))})))}
+  function owners(list){var o={};list.forEach(function(x){var e=o[x.ow]||(o[x.ow]=[0,0]);e[x.st==="Đã đóng"?0:1]++});
+    var rows=Object.keys(o).map(function(k){return[k,o[k][0],o[k][1]]}).sort(function(a,b){return(b[1]+b[2])-(a[1]+a[2])}),mx=rows.length?rows[0][1]+rows[0][2]:1;
+    return h("div",{class:"dsb-card"},h("p",{class:"dsb-t"},"Theo người phụ trách"),h("div",{class:"dsb-bars"},rows.map(function(r){return h("div",{class:"dsb-bar"},h("span",{title:r[0]},r[0]),h("div",null,h("i",{style:"width:"+(r[1]/mx*100)+"%"}),h("i",{class:"op",style:"width:"+(r[2]/mx*100)+"%"})),h("b",null,r[2]?r[2]+" mở":"✓"))})),
+      h("ul",{class:"dsb-leg row"},h("li",null,h("i",{style:"background:var(--signal)"}),h("span",null,"Đã đóng")),h("li",null,h("i",{style:"background:#5b5b5b"}),h("span",null,"Đang thực hiện"))));
+  }
+  function renderDash(){
+    var I=DB.iss.filter(function(x){return x.y===DF.y&&(!DF.m||x.m===DF.m)&&(!DF.src||x.src===DF.src)}),
+      C=DB.inc.filter(function(x){return x.y===DF.y&&(!DF.m||x.m===DF.m)}).reduce(function(a,x){a.fat+=x.fat;a.lti+=x.lti;a.mt+=x.mt;a.fa+=x.fa;a.nm+=x.nm;return a},{fat:0,lti:0,mt:0,fa:0,nm:0});
+    C.us=I.length;
+    var closed=I.filter(function(x){return x.st==="Đã đóng"}).length,high=I.filter(function(x){return x.rk==="Cao"}).length,
+      maxM=DF.y===2026?11:12,
+      yb=h("div",{class:"dsb-seg"},[2025,2026].map(function(y){return h("button",{type:"button",class:DF.y===y?"on":"",onclick:function(){DF.y=y;if(y===2026&&DF.m>11)DF.m=0;renderDash()}},String(y))})),
+      mb=h("div",{class:"dsb-seg dsb-months"},[0,1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){return h("button",{type:"button",class:DF.m===m?"on":"",disabled:m>maxM,onclick:function(){DF.m=m;renderDash()}},m?"T"+m:"Cả năm")})),
+      sb=h("div",{class:"dsb-seg"},[""].concat(DB.SR).map(function(s){return h("button",{type:"button",class:DF.src===s?"on":"",onclick:function(){DF.src=s;renderDash()}},s||"Tất cả nguồn")}));
+    function k(l,v,n){return h("div",null,h("span",null,l),h("b",null,v),h("small",null,n))}
+    fill(dbox,[
+      h("div",{class:"dsb-filters"},yb,mb,sb),
+      h("div",{class:"res"},k("Vấn đề ghi nhận",String(I.length),DF.m?"Tháng "+DF.m+"/"+DF.y:"Năm "+DF.y),k("Tỷ lệ đã đóng",pct(closed,I.length)+"%",closed+"/"+I.length+" vấn đề"),k("Rủi ro cao",String(high),"Cần ưu tiên xử lý"),k("Sự cố LTI",String(C.lti),C.lti?"Có ca mất ngày công":"Không có ca mất ngày công")),
+      h("div",{class:"dsb-g2"},pyramid(C),h("div",{class:"dsb-col"},donut([["Đã đóng",closed,"#FFB43A"],["Đang thực hiện",I.length-closed,"#5b5b5b"]],"Tình trạng xử lý"),donut([["Cao",high,"#E5484D"],["Trung bình",I.filter(function(x){return x.rk==="Trung bình"}).length,"#FFB43A"],["Thấp",I.filter(function(x){return x.rk==="Thấp"}).length,"#8FB8A8"]],"Phân cấp rủi ro"))),
+      h("div",{class:"dsb-g3"},bars("Theo chủ đề",groupBy(I,"tp")),bars("Theo khu vực",groupBy(I,"ar")),owners(I))
+    ]);
+  }
+  renderDash();
+  var t9=h("div",{class:"tool wide"},h("p",{class:"eyebrow"},"09 · Báo cáo"),h("h3",null,"HSE Dashboard · bản demo"),
+    h("p",{class:"tsub"},"Mẫu dashboard theo dõi an toàn nhà máy: tháp an toàn, tình trạng xử lý, mức rủi ro, vấn đề theo chủ đề, khu vực và người phụ trách. Bấm năm, tháng, nguồn phát hiện để lọc."),
+    dbox,
+    h("p",{class:"cite"},"Dữ liệu trong bản demo là dữ liệu mẫu minh họa, không phải số liệu của doanh nghiệp nào. HSE Sharing có thể dựng dashboard tương tự từ file Excel hoặc Google Sheets ghi nhận an toàn của nhà máy bạn: liên hệ qua fanpage HSE Sharing."));
+  fill($("#toolsGrid"),[t9,t10,t0,t1,t2,t3,t4,t5,t6,t7,t8]);
+}
+function renderFoot(){
+  fill($("#footCats"),S.cats.slice(0,6).map(function(c){return h("button",{type:"button",onclick:function(){openCat(c)}},catMeta[c].label)}));
+  fill($("#footTools"),[h("button",{type:"button",onclick:function(){setView("cal",null,true)}},"Lịch pháp lý HSE"),h("button",{type:"button",onclick:function(){setView("tools",null,true)}},"Công cụ tính"),h("button",{type:"button",onclick:function(){setView("news",null,true)}},"Tin tức an toàn")]);
+  function ctRow(ic,lab,val,href,cp){return h("div",{class:"ct"},h("a",{href:href,target:"_blank",rel:"noopener"},h("i",null,ic),h("span",null,h("small",null,lab),val)),cp?h("button",{class:"cp",type:"button","aria-label":"Sao chép "+lab,onclick:function(){copy(cp,"Đã sao chép "+lab.toLowerCase())}},"Copy"):null)}
+  fill($("#footContact"),[ctRow("ZL","Zalo","0904 526 514","https://zalo.me/"+CONTACT.zalo,CONTACT.zalo),ctRow("☎","Điện thoại","0904 526 514","tel:"+CONTACT.zalo,null),ctRow("@","Email",CONTACT.email,"mailto:"+CONTACT.email,CONTACT.email),ctRow("f","Fanpage","HSE Sharing",CONTACT.fb,null),ctRow("▶","YouTube","An làm An toàn",CONTACT.yt,null),h("p",{class:"fhours"},"Hỗ trợ "+CONTACT.hours+". Nhận đặt tài liệu, dựng HSE Dashboard từ dữ liệu nhà máy và hỗ trợ gói Pro.")]);
+  fill($("#footGive"),[CFG.submitForm?h("a",{href:CFG.submitForm,target:"_blank",rel:"noopener"},"Gửi tài liệu"):null,CFG.exec?h("button",{type:"button",onclick:function(){setView("cal",null,true);setTimeout(function(){var e=$("#subEmail");if(e){e.scrollIntoView({block:"center"});e.focus()}},300)}},"Nhận nhắc hạn qua email"):null,CFG.contact?h("a",{href:/@/.test(CFG.contact)?"mailto:"+CFG.contact:"#"},CFG.contact):null].filter(Boolean));
+  $("#footCopy").textContent="© "+new Date().getFullYear()+" "+(CFG.siteName||"HSE Sharing");
+}
+$("#toTop").addEventListener("click",function(){window.scrollTo({top:0,behavior:"smooth"})});
+if(CFG.exec){$("#subBox").hidden=false;$("#subForm").addEventListener("submit",function(e){e.preventDefault();var v=$("#subEmail").value.trim(),m=$("#subMsg");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){m.hidden=false;m.textContent="Email chưa đúng định dạng.";return}
+  m.hidden=false;m.textContent="Đang gửi…";
+  fetch(CFG.exec+"?sub="+encodeURIComponent(v),{mode:"no-cors",credentials:"omit"}).then(function(){m.textContent="Đã gửi email xác nhận tới "+v+". Mở email và bấm link để hoàn tất (xem cả mục Spam).";$("#subEmail").value=""}).catch(function(){m.textContent="Chưa gửi được, thử lại sau ít phút."})})}
+
+ 
+function navItems(){
+  return [{k:"cal",t:"Lịch pháp lý",f:function(){setView("cal",null,true)}},{k:"news",t:"Tin tức",f:function(){setView("news",null,true)}},{k:"tools",t:"Công cụ HSE",hot:1,f:function(){setView("tools",null,true)}}]
+    .concat(S.cats.map(function(c){var L=catMeta[c].label;return {k:"cat:"+c,t:L.split(" & ")[0].replace(/^Tài liệu /i,"").replace(/ an toàn$/i,""),full:L,f:function(){openCat(c)}}}));
+}
+function renderNav(){
+  var all=navItems(),items=all.slice(0,5),box=$("#links"),pill=h("span",{class:"lpill","aria-hidden":"true"});
+  var btns=items.map(function(it,i){
+    var b=h("button",{class:"nl"+(it.hot?" hot":""),type:"button","data-k":it.k,onclick:it.f},h("i",null,(i<9?"0":"")+(i+1)),h("span",{class:"roll"},h("span",null,it.t),h("span",{"aria-hidden":"true"},it.t)));
+    b.style.animationDelay=(.35+i*.07)+"s";
+    b.addEventListener("mouseenter",function(){pill.style.left=b.offsetLeft+"px";pill.style.width=b.offsetWidth+"px"});
+    return b;
+  });
+  fill(box,[pill].concat(btns));
+  fill($("#mmenu"),all.map(function(it,i){return h("button",{type:"button",onclick:it.f,style:"transition-delay:"+(.05+i*.04)+"s"},h("i",null,(i<9?"0":"")+(i+1)),it.full||it.t)}));
+  fitNav();
+  if(CFG.submitForm)$("#mmenu").append(h("button",{type:"button",onclick:function(){window.open(CFG.submitForm,"_blank")}},h("i",null,"↗"),"Gửi tài liệu"));
+  $("#mmenu").append(h("button",{type:"button",id:"mmAcc",onclick:function(){closeMenu();if(ME)goAcc();else openAcc()}},h("i",null,"◉"),ME?("Tài khoản · "+(ME.tier==="pro"?"PRO":"BASIC")):"Đăng nhập"));
+  navActive();renderNavDue();
+}
+function fitNav(){
+  var box=$("#links");if(!box)return;var bs=[].slice.call(box.querySelectorAll(".nl")),dl=$("#navDue"),sb=$("#btnSubmit");
+  function reset(){bs.forEach(function(b){b.classList.remove("nfit")})}
+  function trim(){for(var i=bs.length-1;i>0&&box.scrollWidth>box.clientWidth+1;i--)bs[i].classList.add("nfit")}
+  function ok(){return box.querySelectorAll(".nl:not(.nfit)").length>=bs.length}
+  reset();if(dl)dl.classList.remove("nfit");if(sb)sb.classList.remove("nfit");trim();
+  if(!ok()&&sb&&!sb.hidden){sb.classList.add("nfit");reset();trim()}
+  if(!ok()&&dl&&!dl.hidden){dl.classList.add("nfit");reset();trim()}
+}
+var fitT;window.addEventListener("resize",function(){clearTimeout(fitT);fitT=setTimeout(fitNav,120)});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){fitNav()});
+function navActive(){
+  var k=S.view==="tools"?"tools":S.view==="cal"?"cal":(S.view==="news"||S.view==="post")?"news":S.view==="page"?"cat:"+S.cat:"";
+  document.querySelectorAll("#links .nl").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-k")===k)});
+}
+function renderNavDue(){
+  var el=$("#navDue");if(!el)return;
+  var ev=(CAL.events||[]).filter(function(e){return e.kind==="Hạn nộp"&&e.endLeft>=0})[0];
+  if(!ev){el.hidden=true;return}
+  var d=new Date(ev.s),ds=(d.getDate()<10?"0":"")+d.getDate()+"/"+MON[d.getMonth()];
+  fill(el,[h("span",{class:"pd"}),h("span",null,"Hạn "),h("b",null,ds),h("span",null," · "+cdText(ev))]);
+  el.title=ev.t;el.onclick=function(){setView("cal",null,true)};el.hidden=false;fitNav();
+  var fd=$("#footDue");if(fd){fd.replaceChildren.apply(fd,[].slice.call(el.childNodes).map(function(n){return n.cloneNode(true)}));fd.onclick=el.onclick;fd.hidden=false}
+  var m=$("#mmenu");if(m&&!m.querySelector(".dl")){var c=el.cloneNode(true);c.removeAttribute("id");c.hidden=false;c.onclick=function(){setView("cal",null,true)};m.append(c)}
+}
+function scramble(el){
+  if(!el||REDUCED||el.getAttribute("data-busy"))return;var fin=el.getAttribute("data-t")||el.textContent;el.setAttribute("data-t",fin);el.setAttribute("data-busy","1");
+  var CH="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#*+",f=0,N=fin.length,t0=Date.now();
+  (function step(){f=Math.floor((Date.now()-t0)/38)+1;var out=[];for(var i=0;i<N;i++){var c=fin.charAt(i);if(c===" "||f>i*2.2+6)out.push(document.createTextNode(c));else{var s=document.createElement("span");s.className="sc-c";s.textContent=CH.charAt(Math.floor(Math.random()*CH.length));out.push(s)}}
+    el.replaceChildren.apply(el,out);if(f<N*2.2+7)setTimeout(step,38);else{el.textContent=fin;el.removeAttribute("data-busy")}})();
+}
+(function navFx(){
+  var nav=$("#nav");if(!nav)return;var wrap=nav.querySelector(".wrap"),lastY=window.scrollY||0;
+  window.addEventListener("scroll",function(){var y=window.scrollY||0,d=y-lastY;
+    if(document.body.classList.contains("menu-open")||y<220)nav.classList.remove("nav-hide");
+    else if(d>6)nav.classList.add("nav-hide");else if(d<-6)nav.classList.remove("nav-hide");
+    lastY=y},{passive:true});
+  if(REDUCED)return;
+  setTimeout(function(){scramble($("#siteName"))},500);
+  $("#brand").addEventListener("mouseenter",function(){scramble($("#siteName"))});
+  nav.addEventListener("pointermove",function(e){var r=wrap.getBoundingClientRect();wrap.style.setProperty("--sx",(e.clientX-r.left)+"px");wrap.style.setProperty("--sy",(e.clientY-r.top)+"px");
+    var t=e.target&&e.target.closest?e.target.closest(".nl,.nav .icon,.dl"):null;
+    nav.querySelectorAll(".mag").forEach(function(m){if(m!==t){m.classList.remove("mag");m.style.setProperty("--tx","0px");m.style.setProperty("--ty","0px")}});
+    if(t){var b=t.getBoundingClientRect();t.classList.add("mag");t.style.setProperty("--tx",((e.clientX-b.left-b.width/2)*.22).toFixed(1)+"px");t.style.setProperty("--ty",((e.clientY-b.top-b.height/2)*.35).toFixed(1)+"px")}},{passive:true});
+  nav.addEventListener("pointerleave",function(){nav.querySelectorAll(".mag").forEach(function(m){m.classList.remove("mag");m.style.setProperty("--tx","0px");m.style.setProperty("--ty","0px")})});
+  nav.addEventListener("pointerdown",function(e){var t=e.target&&e.target.closest?e.target.closest(".nl,.dl"):null;if(!t)return;var b=t.getBoundingClientRect(),s=document.createElement("span");s.className="rip";s.style.left=(e.clientX-b.left)+"px";s.style.top=(e.clientY-b.top)+"px";t.append(s);setTimeout(function(){s.remove()},750)});
+})();
+function closeMenu(){document.body.classList.remove("menu-open");var b=$("#burger");if(b){b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Mở menu")}}
+(function(){var b=$("#burger");if(!b)return;b.addEventListener("click",function(){var o=document.body.classList.toggle("menu-open");b.setAttribute("aria-expanded",o?"true":"false");b.setAttribute("aria-label",o?"Đóng menu":"Mở menu")});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeMenu()})})();
+
+ 
+var PX={x:0,y:0,tx:0,ty:0},tiltEl=null;
+var FINE=!!(window.matchMedia&&matchMedia("(pointer:fine)").matches);
+function splitWords(el){
+  if(!el||el.getAttribute("data-split"))return;el.setAttribute("data-split","1");var k=0;
+  (function walk(node){[].slice.call(node.childNodes).forEach(function(n){
+    if(n.nodeType===3){var frag=document.createDocumentFragment();
+      n.textContent.split(/(\s+)/).forEach(function(p){if(!p)return;if(/^\s+$/.test(p)){frag.append(document.createTextNode(p));return}
+        var w=document.createElement("span"),wi=document.createElement("span");w.className="w";wi.className="wi";wi.textContent=p;wi.style.transitionDelay=(.15+k*.08)+"s";k++;w.append(wi);frag.append(w)});
+      n.replaceWith(frag)}
+    else if(n.nodeType===1)walk(n)})})(el);
+}
+function motionInit(){
+  var prog=$("#prog");
+  function onScroll(){
+    var y=window.scrollY||0,hh=document.documentElement.scrollHeight-innerHeight;
+    if(prog)prog.style.transform="scaleX("+(hh>0?Math.min(1,y/hh):0)+")";
+    if(!REDUCED&&S.view==="home"){var hi=$("#hero .hero-in"),k=Math.min(y/innerHeight,1);if(hi){hi.style.transform=y>0?"translateY("+(y*.28)+"px)":"";hi.style.opacity=y>0?String(Math.max(0,1-k*1.15)):""}}
+  }
+  window.addEventListener("scroll",onScroll,{passive:true});onScroll();
+  if(REDUCED)return;
+  splitWords($("#hero h1"));
+  window.addEventListener("pointermove",function(e){PX.tx=e.clientX/innerWidth*2-1;PX.ty=e.clientY/innerHeight*2-1},{passive:true});
+  if(!FINE)return;
+  document.addEventListener("pointermove",function(e){
+    var c=e.target&&e.target.closest?e.target.closest(".cat-card,.due-card"):null;
+    if(tiltEl&&tiltEl!==c){tiltEl.style.transform="";tiltEl=null}
+    if(!c||!c.classList.contains("in"))return;tiltEl=c;
+    var r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    c.style.setProperty("--mx",(x*100).toFixed(1)+"%");c.style.setProperty("--my",(y*100).toFixed(1)+"%");
+    c.style.transform="perspective(900px) rotateX("+((.5-y)*7).toFixed(2)+"deg) rotateY("+((x-.5)*9).toFixed(2)+"deg) translateY(-4px)";
+  },{passive:true});
+  document.addEventListener("pointerleave",function(){if(tiltEl){tiltEl.style.transform="";tiltEl=null}});
+}
+function renderTicker(){
+  var tk=$("#tk");if(!tk)return;
+  var words=["An toàn","Sức khỏe","Môi trường"].concat(S.cats.map(function(c){return catMeta[c].label}));
+  var seq=[];for(var r=0;r<2;r++)words.forEach(function(w,i){seq.push(h("span",{class:i%2?"o":null},w),h("i",null,"✦"))});
+  fill(tk,seq);
+}
+
+ 
+function setView(view,cat,push){
+  var prevView=S.view;
+  S.view=view;
+  $("#home").hidden=view!=="home";
+  $("#page").hidden=view!=="page";
+  $("#calpage").hidden=view!=="cal";
+  $("#newspage").hidden=view!=="news";
+  $("#postpage").hidden=view!=="post";
+  $("#toolspage").hidden=view!=="tools";
+  $("#accpage").hidden=view!=="acc";
+  if(view==="acc")renderAccPage();
+  if(view!=="post")document.title=ORIG_TITLE;
+  if(view==="page"){
+    S.cat=cat||"all";S.path=[];S.shown=PAGE;
+    renderBanner();renderGrid();
+  }
+  if(view==="tools"&&!isPro()&&prevView!=="tools")TRIAL_OK=useTrial();
+  var lkCal=!isPro(),lkTools=!isPro()&&!TRIAL_OK;applyProLock(lkCal,lkTools);
+  if(view==="cal"&&!lkCal)renderCal();
+  if(view==="tools"&&!lkTools)renderTools();
+  if(view==="news")renderNews();
+  if(view==="post"){S.post=cat;renderPost()}
+  if(view==="home"){if(sky.start)sky.start()}else if(sky.stop)sky.stop();
+  window.scrollTo(0,0);
+  $("#nav").classList.toggle("solid",view!=="home");
+  closeMenu();navActive();
+  if(push)pushHist();
+  observe();
+}
+function isPro(){return !!(ME&&ME.tier==="pro")}
+var TRIAL_MAX=5,TRIAL_OK=false;
+function trialUsed(){var n=0;try{n=+localStorage.getItem("hse_tool_trial")||0}catch(e){}return n}
+function useTrial(){var n=trialUsed();if(n>=TRIAL_MAX)return false;n++;try{localStorage.setItem("hse_tool_trial",String(n))}catch(e){}return true}
+function applyProLock(lkCal,lkTools){
+  var tb=$("#trialBar");
+  if(!isPro()&&!lkTools&&S.view==="tools"){
+    if(!tb){tb=h("div",{id:"trialBar",class:"trial-bar"});var g=$("#toolsGrid");g.parentNode.insertBefore(tb,g)}
+    var left=TRIAL_MAX-trialUsed();
+    fill(tb,[h("span",null,h("b",null,"Dùng thử miễn phí · lượt "+trialUsed()+"/"+TRIAL_MAX),left>0?" Còn "+left+" lượt mở Công cụ HSE.":" Đây là lượt dùng thử cuối cùng."),h("button",{class:"btn-o sm solid",type:"button",onclick:function(){openAcc()}},"Nâng cấp Pro · không giới hạn")]);tb.hidden=false;
+  }else if(tb)tb.hidden=true;
+  [["calpage","Lịch pháp lý & nhắc hạn",["Lịch các hạn nộp báo cáo HSE trong năm, đếm ngược từng mốc","Nhắc hạn qua email trước 7 ngày và 1 ngày","Thêm mốc vào Google Calendar"]],["toolspage","Công cụ HSE",["Tra cứu mức xử phạt HSE","Tính TRIR, LTIFR, giờ huấn luyện ATVSLĐ, nhân sự an toàn - y tế","Ma trận rủi ro 5×5, tiếng ồn, quy đổi nồng độ, thang tựa, bình chữa cháy"]]].forEach(function(x){
+    var pg=$("#"+x[0]);if(!pg)return;
+    var lk=x[0]==="calpage"?lkCal:lkTools,used=x[0]==="toolspage"&&trialUsed()>=TRIAL_MAX;
+    pg.querySelectorAll("section.lib").forEach(function(sct){sct.hidden=lk});
+    var box=pg.querySelector(".pro-lock");
+    if(!lk){if(box)box.hidden=true;return}
+    if(!box){box=h("section",{class:"pro-lock"});pg.append(box)}
+    fill(box,[h("div",{class:"wrap"},h("div",{class:"pl-in"},
+      h("p",{class:"eyebrow"},used?"Đã dùng hết "+TRIAL_MAX+" lượt dùng thử":"Dành cho tài khoản PRO"),
+      h("h3",null,used?"Nâng cấp Pro để tiếp tục dùng "+x[1]:x[1]+" là tính năng của gói Pro"),
+      h("ul",null,x[2].map(function(t){return h("li",null,t)})),
+      h("p",{class:"pl-p"},ME?"Tài khoản của bạn đang là Basic. Nâng cấp Pro để dùng ngay, kèm quyền tải file gốc không watermark.":"Đăng nhập bằng Gmail rồi nâng cấp Pro để dùng, kèm quyền tải file gốc không watermark."),
+      h("div",{class:"acc-row"},h("button",{class:"btn-o solid",type:"button",onclick:function(){openAcc()}},ME?"Nâng cấp Pro":"Đăng nhập"),h("button",{class:"btn-o",type:"button",onclick:function(){setView("page",null,true)}},"Xem thư viện tài liệu"))))]);
+    box.hidden=false;
+  });
+}
+function params(){var p={};if(S.view==="acc")p.trang="tai-khoan";if(S.view==="tools")p.trang="cong-cu";if(S.view==="cal")p.trang="lich";if(S.view==="news")p.trang="tin-tuc";if(S.view==="post")p.bai=S.post;if(S.view==="page"){p.trang="thu-vien";if(S.cat!=="all")p.nhom=S.cat;if(S.q)p.q=S.q}return p}
+var GS=!!(window.google&&google.script&&google.script.history);
+function hashStr(){if(S.view==="acc")return"#tai-khoan";if(S.view==="tools")return"#cong-cu";if(S.view==="cal")return"#lich";if(S.view==="news")return"#tin-tuc";if(S.view==="post")return"";if(S.view!=="page")return"";var s="#thu-vien";if(S.cat!=="all")s+="&nhom="+encodeURIComponent(S.cat);if(S.q)s+="&q="+encodeURIComponent(S.q);return s}
+function pushHist(){try{if(GS)google.script.history.push({v:S.view,c:S.view==="post"?S.post:S.cat,q:S.q},params());else history.pushState({v:S.view,c:S.view==="post"?S.post:S.cat,q:S.q},"",basePath()+hashStr())}catch(e){}}
+function syncURL(){try{if(GS)google.script.history.replace({v:S.view,c:S.view==="post"?S.post:S.cat,q:S.q},params());else history.replaceState({v:S.view,c:S.view==="post"?S.post:S.cat,q:S.q},"",basePath()+hashStr())}catch(e){}}
+function openCat(c){setView("page",c,true)}
+function goHome(push){setView("home",null,push)}
+function goAcc(push){setView("acc",null,push!==false)}
+var ACCX={stats:null,orders:[]};
+function loadAccExtra(cb){if(!TOK){cb&&cb();return}api({a:"me",tok:TOK}).then(function(x){if(x&&x.ok){ME=x.user;ORDER=x.order||null;ACCX.stats=x.stats||null;ACCX.orders=x.orders||[];renderAccBtn()}else if(x&&x.err==="auth"){saveTok(null);ME=null;renderAccBtn()}cb&&cb()}).catch(function(){cb&&cb()})}
+function renderAccPage(){
+  var b=$("#accBanner"),old=b.querySelector(".art");if(old)old.remove();b.prepend(artEl("Tài khoản"));
+  var box=$("#accMain");
+  if(!ME){
+    $("#accMeta").textContent="Đăng nhập bằng Gmail để quản lý tài khoản và gói Pro.";
+    var g=h("div",{id:"gBtn2"});
+    fill(box,[h("div",{class:"ap-card"},h("p",{class:"eyebrow"},"Chưa đăng nhập"),h("h3",null,"Đăng nhập để xem tài khoản"),h("p",{class:"pl-p"},"Tài khoản Basic miễn phí. Nâng cấp Pro để tải file gốc không watermark, dùng Công cụ HSE, Lịch pháp lý và nhắc hạn."),g),h("div",{class:"ap-card"},h("p",{class:"eyebrow"},"So sánh quyền lợi"),cmpTable())]);
+    gisButton(g);return;
+  }
+  var pro=ME.tier==="pro",left=pro?Math.max(0,Math.ceil((ME.proUntil-Date.now())/864e5)):0,st=ACCX.stats||{};
+  $("#accMeta").textContent=ME.email;
+  function kv(k,v){return h("div",{class:"ap-kv"},h("span",null,k),h("b",null,v))}
+  var prof=h("div",{class:"ap-card ap-prof"},
+    h("div",{class:"ap-me"},ME.pic?h("img",{src:ME.pic,alt:"",referrerpolicy:"no-referrer"}):h("div",{class:"ap-av"},(ME.name||ME.email).charAt(0).toUpperCase()),
+      h("div",{style:"min-width:0"},h("b",null,ME.name||ME.email),h("span",null,ME.email),h("div",{style:"margin-top:8px"},h("span",{class:"tier"+(pro?" pro":"")},pro?"PRO":"BASIC")))),
+    h("div",{class:"ap-kvs"},kv("Gói hiện tại",pro?"Pro":"Basic (miễn phí)"),kv("Hiệu lực Pro",pro?("đến "+fdate(ME.proUntil)+" · còn "+left+" ngày"):"—"),kv("Số lần tải file gốc",String(st.dl||0)),kv("Thành viên từ",st.created?fdate(st.created):"—")),
+    h("div",{class:"acc-row"},h("button",{class:"btn-o sm",type:"button",onclick:function(){loadAccExtra(function(){renderAccPage();toast("Đã cập nhật")})}},"Làm mới"),h("button",{class:"btn-o sm",type:"button",onclick:function(){logout();goHome(true)}},"Đăng xuất")));
+  var perks=h("div",{class:"ap-card"},h("p",{class:"eyebrow"},"Quyền lợi của bạn"),
+    h("ul",{class:"ap-perks"},[["Xem trước toàn bộ thư viện",1],["Tải PDF có watermark",1],["Tải file gốc Word / Excel / PDF, không watermark",pro],["Công cụ HSE không giới hạn",pro],["Lịch pháp lý và nhắc hạn qua email",pro]].map(function(x){return h("li",{class:x[1]?"y":"n"},h("i",null,x[1]?"✓":"—"),x[0])})),
+    h("div",{class:"acc-row"},h("button",{class:"btn-o sm",type:"button",onclick:function(){setView("page","all",true)}},"Thư viện tài liệu"),h("button",{class:"btn-o sm",type:"button",onclick:function(){setView("tools",null,true)}},"Công cụ HSE"),h("button",{class:"btn-o sm",type:"button",onclick:function(){setView("cal",null,true)}},"Lịch pháp lý")));
+  var up=h("div",{class:"ap-card ap-wide"});
+  if(ORDER){fill(up,[h("p",{class:"eyebrow"},"Đơn đang chờ thanh toán"),h("h3",null,"Đơn "+ORDER.code),payBox(ORDER)])}
+  else{fill(up,[h("p",{class:"eyebrow"},pro?"Gia hạn Pro":"Nâng cấp Pro"),h("h3",null,pro?"Gia hạn để không bị gián đoạn":"Mở khoá toàn bộ tính năng"),
+    h("div",{class:"plans"},(AUTH.plans||[]).map(function(p){return h("div",{class:"plan"},h("span",{class:"pn"},p.t),h("span",{class:"pp"},vnd(p.p)),h("span",{class:"pd"},p.d+" ngày · file gốc, công cụ HSE, lịch pháp lý"),
+      h("button",{class:"btn-o sm solid",type:"button",onclick:function(ev){var bt=ev.currentTarget;bt.disabled=true;bt.textContent="Đang tạo đơn…";api({a:"order",tok:TOK,k:p.k}).then(function(x){if(x&&x.ok){ORDER=x.order;loadAccExtra(renderAccPage)}else if(x&&x.err==="auth"){logout()}else{toast((x&&x.err)||"Lỗi tạo đơn");bt.disabled=false;bt.textContent="Chọn gói"}}).catch(function(){toast("Không kết nối được máy chủ");bt.disabled=false;bt.textContent="Chọn gói"})}},"Chọn gói"))}))])}
+  var od=ACCX.orders||[];
+  var hist=h("div",{class:"ap-card ap-wide"},h("p",{class:"eyebrow"},"Lịch sử đơn Pro"),
+    od.length?h("div",{class:"ap-tbl"},h("table",{class:"acc-cmp"},h("tr",null,h("th",null,"Mã đơn"),h("th",null,"Ngày đặt"),h("th",null,"Gói"),h("th",null,"Số tiền"),h("th",null,"Trạng thái")),
+      od.map(function(o){return h("tr",null,h("td",null,o.code),h("td",null,o.time?fdate(o.time):""),h("td",null,o.plan),h("td",null,vnd(o.amount)),h("td",{class:o.status==="Đã duyệt"?"y":""},o.status+(o.done?" · "+fdate(o.done):"")))}))):h("p",{class:"pl-p"},"Chưa có đơn nào."));
+  fill(box,[prof,perks,up,hist]);
+}
+
+
+ 
+function renderCats(){
+  var box=$("#cats");box.replaceChildren();
+  S.cats.forEach(function(c,idx){
+    var m=catMeta[c],subs={};
+    S.docs.forEach(function(d){if(d.cat===c&&d.sub)subs[d.sub]=1});
+    var subNames=Object.keys(subs).slice(0,6).map(catLabel);
+    var card=h("button",{class:"cat-card rv",type:"button",onclick:function(){openCat(c)},"aria-label":"Mở nhóm "+m.label},
+      artEl(m.label),h("div",{class:"fx"}),
+      h("span",{class:"cn"},catNum(c,idx)),
+      h("span",{class:"cc"},(counts[c]||0)+" tài liệu"),
+      h("div",{class:"ci"},
+        h("h3",null,m.label),
+        subNames.length?h("div",{class:"subs-l"},subNames.join("  ·  ")):null,
+        h("span",{class:"go"},"Xem tài liệu",h("i"))));
+    box.append(card);
+  });
+  renderNav();
+  renderFoot();
+}
+function renderRail(){
+  var list=S.docs.slice().sort(function(a,b){return(b.time-a.time)||(a.i-b.i)}).slice(0,14);
+  fill($("#rail"),list.map(function(d){return card(d,true)}));
+}
+
+ 
+function renderBanner(){
+  var b=$("#banner"),old=b.querySelector(".art");if(old)old.remove();
+  var label=S.cat==="all"?"Tất cả tài liệu":catMeta[S.cat].label;
+  b.prepend(artEl(label));
+  $("#pageTitle").textContent=S.q&&S.cat==="all"?"Kết quả tìm kiếm":label;
+  $("#crumbCat").textContent=label;
+  var subs={};S.docs.forEach(function(d){if((S.cat==="all"||d.cat===S.cat)&&d.sub)subs[d.sub]=1});
+  var n=S.cat==="all"?S.docs.length:(counts[S.cat]||0);
+  $("#pageMeta").textContent=n+" tài liệu"+(S.cat!=="all"&&Object.keys(subs).length?"  ·  "+Object.keys(subs).length+" thư mục con":"");
+  var mk=function(c,lab){return h("button",{class:"pc",type:"button","aria-pressed":String(S.cat===c),onclick:function(){if(S.cat!==c)setView("page",c,true)}},lab)};
+  fill($("#pagecats"),[mk("all","Tất cả")].concat(S.cats.map(function(c){return mk(c,catMeta[c].label)})));
+  $("#q2").placeholder=S.cat==="all"?"Tìm trong toàn bộ thư viện…":"Tìm trong "+label+"…";
+}
+function card(d,compact){
+  var L=linksFor(d);
+  var box=h("button",{class:"thumb",type:"button","aria-label":"Xem "+d.title,onclick:function(){if(L.preview)openPreview(d);else window.open(L.open,"_blank")}});
+  box.append(h("div",{class:"ph"},d.kind==="video"?"":KIND_NAME[d.kind]));
+  var srcs=thumbSrcs(d,false);
+  if(srcs.length){
+    var bg=h("img",{class:"bg",alt:"","aria-hidden":"true",referrerpolicy:"no-referrer"});
+    var img=h("img",{class:"fg",alt:(d.title||"Tài liệu HSE")+(KIND_NAME[d.kind]?" - "+KIND_NAME[d.kind]:""),loading:"lazy",referrerpolicy:"no-referrer"});
+    box.append(bg,img);
+    loadChain(img,srcs,function(){bg.src=img.src;box.classList.add("has-img")},function(){img.remove();bg.remove()});
+  }
+  if(d.kind==="video")box.append(h("div",{class:"play",html:'<span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>'}));
+  box.append(h("span",{class:"kind"},KIND_NAME[d.kind]));
+  return h("article",{class:"card"},box,
+    h("div",{class:"cat"},catMeta[d.cat].label+(d.parts.length?"  /  "+catLabel(d.parts[d.parts.length-1]):"")),
+    d.code&&!compact?h("div",{class:"path"},highlight(d.code)):null,
+    h("h3",{title:d.title},highlight(d.title)),
+    d.note&&!compact?h("p",{class:"note"},highlight(d.note)):null,
+    d.tags.length&&!compact?h("div",{class:"tags"},d.tags.map(function(t){return h("button",{class:"tag",type:"button",onclick:function(){setQ(t)}},"#"+t)})):null,
+    compact?null:h("div",{class:"acts"},
+      L.preview?h("button",{class:"btn-o sm solid",type:"button",onclick:function(){openPreview(d)}},"Xem"):h("a",{class:"btn-o sm solid",href:L.open,target:"_blank",rel:"noopener"},"Mở"),
+      L.more.map(function(m){return h("a",{class:"btn-o sm",href:m[1],target:"_blank",rel:"noopener"},m[0])}),
+      h("button",{class:"btn-o sm",type:"button",onclick:function(){copy(L.open)}},"Link")),
+    h("div",{class:"foot"},[d.time?new Date(d.time).toLocaleDateString("vi-VN"):"",compact?"":fmtSize(d.size)].filter(Boolean).join("  ·  ")));
+}
+function renderSubs(){
+  var box=$("#subs");
+  if(S.cat==="all"){box.hidden=true;box.replaceChildren();return}
+  var rows=[];
+  for(var L=0;L<=S.path.length;L++){
+    if(L>0&&S.path[L-1]==="__root")break;
+    var pre=S.path.slice(0,L),cn={},total=0;
+    S.docs.forEach(function(d){if(d.cat!==S.cat)return;for(var i=0;i<pre.length;i++)if(d.parts[i]!==pre[i])return;var k=d.parts[pre.length]||"";cn[k]=(cn[k]||0)+1;total++});
+    var keys=Object.keys(cn).filter(function(k){return k}).sort(function(a,b){return a.localeCompare(b,"vi")});
+    if(!keys.length)break;
+    (function(L,pre){
+      var mk=function(k,label,n){var on=k?S.path[L]===k:S.path.length===L;return h("button",{class:"chip",type:"button","aria-pressed":String(on),onclick:function(){S.path=k?pre.concat([k]):pre.slice();S.shown=PAGE;renderGrid()}},label,h("em",null,n))};
+      var items=[L?h("span",{class:"lv"},"↳ "+catLabel(pre[L-1])):null,mk("","Tất cả",total)];
+      keys.forEach(function(k){items.push(mk(k,catLabel(k),cn[k]))});
+      if(cn[""])items.push(mk("__root","Khác",cn[""]));
+      rows.push(h("div",{class:"lvl"},items));
+    })(L,pre);
+  }
+  if(!rows.length){box.hidden=true;box.replaceChildren();return}
+  fill(box,rows);box.hidden=false;
+}
+function renderGrid(){
+  renderSubs();
+  var list=filtered();
+  fill($("#grid"),list.slice(0,S.shown).map(function(d,i){var c=card(d,false);c.style.animationDelay=(Math.min(i,18)*35)+"ms";return c}));
+  $("#more").hidden=list.length<=S.shown;
+  $("#count").replaceChildren(h("b",null,list.length.toLocaleString("vi-VN")),"kết quả");
+  var e=$("#empty");e.hidden=list.length>0||!S.docs.length;
+  if(!e.hidden)e.replaceChildren(h("h3",null,"Không tìm thấy tài liệu"),h("p",null,"Thử từ khóa ngắn hơn hoặc chọn nhóm khác."),h("div",null,h("button",{class:"btn-o sm",type:"button",onclick:function(){S.path=[];S.kind="";$("#kind").value="";setQ("")}},"Xóa bộ lọc")));
+}
+function renderKinds(){
+  var kinds=[];S.docs.forEach(function(d){if(kinds.indexOf(d.kind)<0)kinds.push(d.kind)});
+  var sel=$("#kind"),cur=sel.value;
+  fill(sel,[h("option",{value:""},"Mọi loại file")].concat(kinds.map(function(k){return h("option",{value:k},KIND_NAME[k])})));sel.value=cur;
+}
+function countUp(el,to){
+  if(REDUCED){el.textContent=to.toLocaleString("vi-VN");return}
+  var t0=performance.now(),dur=1200;
+  (function step(t){var p=Math.min(1,Math.max(0,(t-t0)/dur)),v=Math.round(to*(1-Math.pow(1-p,3)));el.textContent=v.toLocaleString("vi-VN");if(p<1)requestAnimationFrame(step)})(t0);
+}
+function setQ(v){S.q=v;S.shown=PAGE;$("#q").value=v;$("#q2").value=v;if(S.view==="page"){renderGrid();syncURL()}}
+function searchFromHero(){var v=$("#q").value.trim();S.q=v;$("#q2").value=v;setView("page","all",true)}
+
+ 
+var lastFocus=null;
+var CUR=null,PREV_URL=null,PREV_TITLE="";
+function openPreview(d){
+  var L=linksFor(d);lastFocus=document.activeElement;CUR=d;hit(d);
+  PREV_TITLE=document.title;document.title=d.title+" – HSE Sharing";
+  if(!GS){try{PREV_URL=location.hash.indexOf("#tl=")===0?location.pathname+location.search:location.pathname+location.search+location.hash;history.replaceState(history.state,"",location.pathname+location.search+"#tl="+encodeURIComponent(d.id))}catch(e){}}
+  $("#mFb").href="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(docUrl(d));
+  $("#mTitle").textContent=d.title;$("#mOpen").href=L.open;
+  var dl=$("#mDl"),pb=$("#mPro");dl.onclick=null;
+  if(L.lock){
+    if(!ME){dl.textContent="Đăng nhập để tải";dl.removeAttribute("href");dl.onclick=function(e){e.preventDefault();openAcc()}}
+    else{dl.textContent="Tải PDF (watermark)";dl.href=L.dl}
+    dl.hidden=false;pb.hidden=false;pb.textContent=ME&&ME.tier==="pro"?"Tải bản gốc":"Bản gốc · PRO";
+    pb.onclick=function(){if(ME&&ME.tier==="pro")proDownload(d);else openAcc()};
+  }else{dl.textContent="Tải về";pb.hidden=true;if(L.dl){dl.href=L.dl;dl.hidden=false}else dl.hidden=true}
+  $("#mFrame").src=L.preview;$("#modal").hidden=false;document.body.style.overflow="hidden";$("#mClose").focus();
+}
+function closePreview(){if(PREV_URL!=null){try{history.replaceState(history.state,"",PREV_URL)}catch(e){}PREV_URL=null}if(PREV_TITLE)document.title=PREV_TITLE;CUR=null;$("#modal").hidden=true;$("#mFrame").src="about:blank";document.body.style.overflow="";if(lastFocus)lastFocus.focus()}
+$("#mClose").onclick=closePreview;
+ 
+var AUTH=CFG.auth||{},ME=null,TOK=null,ORDER=null;
+try{TOK=localStorage.getItem("hse_tok")||null}catch(e){}
+function api(o){return fetch(CFG.exec,{method:"POST",body:JSON.stringify(o)}).then(function(r){return r.json()})}
+function saveTok(t){TOK=t;try{if(t)localStorage.setItem("hse_tok",t);else localStorage.removeItem("hse_tok")}catch(e){}}
+function vnd(n){return Number(n||0).toLocaleString("vi-VN")+"đ"}
+function fdate(t){var d=new Date(t);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()}
+function renderAccBtn(){
+  var b=$("#navAcc");if(!b)return;
+  if(ME){b.classList.add("in");b.replaceChildren(ME.pic?h("img",{src:ME.pic,alt:"",referrerpolicy:"no-referrer"}):h("span",{class:"t"},(ME.name||ME.email).charAt(0)),h("span",{class:"tier"+(ME.tier==="pro"?" pro":"")},ME.tier==="pro"?"PRO":"BASIC"));b.setAttribute("aria-label","Tài khoản "+ME.email)}
+  else{b.classList.remove("in");b.replaceChildren(h("span",{html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'}),h("span",{class:"t"},"Đăng nhập"));b.setAttribute("aria-label","Đăng nhập")}
+  var m=$("#mmAcc");if(m)m.lastChild.textContent=ME?("Tài khoản · "+(ME.tier==="pro"?"PRO":"BASIC")):"Đăng nhập";
+  if(CUR&&!$("#modal").hidden)openPreview(CUR);
+  if(S.view==="cal"||S.view==="tools")setView(S.view,null,false);
+  if(S.view==="acc")renderAccPage();
+}
+function gisLoad(cb){if(window.google&&google.accounts&&google.accounts.id)return cb();var s=document.createElement("script");s.src="https://accounts.google.com/gsi/client";s.async=true;s.onload=cb;s.onerror=function(){toast("Không tải được nút đăng nhập Google")};document.head.appendChild(s)}
+var gisReady=false;
+function gisButton(el){
+  if(!AUTH.clientId){el.replaceChildren(h("p",{class:"mut"},"Tính năng đăng nhập đang được thiết lập, vui lòng quay lại sau."));return}
+  gisLoad(function(){
+    if(!gisReady){google.accounts.id.initialize({client_id:AUTH.clientId,callback:onCred,ux_mode:"popup",auto_select:false,context:"signin",itp_support:true});gisReady=true}
+    google.accounts.id.renderButton(el,{theme:"filled_black",size:"large",shape:"pill",text:"signin_with",locale:"vi",width:280});
+  });
+}
+function onCred(r){
+  toast("Đang đăng nhập…");
+  api({a:"login",cred:r.credential}).then(function(x){
+    if(x&&x.ok){saveTok(x.tok);ME=x.user;closeAcc();renderAccBtn();toast("Xin chào "+(ME.name||ME.email));loadAccExtra(function(){if(CUR&&!$("#modal").hidden)openPreview(CUR);else goAcc()})}
+    else toast((x&&x.err)||"Đăng nhập không thành công");
+  }).catch(function(){toast("Không kết nối được máy chủ, thử lại sau")});
+}
+function logout(){saveTok(null);ME=null;ORDER=null;try{if(window.google&&google.accounts&&google.accounts.id)google.accounts.id.disableAutoSelect()}catch(e){}renderAccBtn();closeAcc();toast("Đã đăng xuất")}
+function cmpTable(){
+  function c(v){return h("td",{class:v?"y":"n"},v?"✓":"—")}
+  return h("table",{class:"acc-cmp"},h("tr",null,h("th",null,"Quyền lợi"),h("th",null,"KHÁCH"),h("th",null,"BASIC"),h("th",{class:"p"},"PRO")),
+    h("tr",null,h("td",null,"Xem trước toàn bộ thư viện"),c(1),c(1),c(1)),
+    h("tr",null,h("td",null,"Tải PDF có watermark"),c(0),c(1),c(1)),
+    h("tr",null,h("td",null,"Tải file gốc Word / Excel / PDF, không watermark"),c(0),c(0),c(1)),
+    h("tr",null,h("td",null,"Công cụ HSE (tra cứu xử phạt, 8 công cụ tính)"),h("td",{class:"y"},"Thử 5 lượt"),h("td",{class:"y"},"Thử 5 lượt"),c(1)),
+    h("tr",null,h("td",null,"Lịch pháp lý, nhắc hạn qua email"),c(0),c(0),c(1)));
+}
+function payBox(o){
+  var B=AUTH.bank||{},qr=B.code&&B.acc?("https://img.vietqr.io/image/"+encodeURIComponent(B.code)+"-"+encodeURIComponent(B.acc)+"-compact2.png?amount="+o.amount+"&addInfo="+encodeURIComponent(o.note)+"&accountName="+encodeURIComponent(B.name||"")):"";
+  return h("div",{class:"pay"},qr?h("img",{src:qr,alt:"Mã QR chuyển khoản"}):h("div",{class:"mut"},"Mã QR sẽ hiện khi HSE Sharing cập nhật tài khoản ngân hàng."),
+    h("div",null,h("dl",null,h("dt",null,"Gói"),h("dd",null,o.plan),h("dt",null,"Số tiền"),h("dd",null,vnd(o.amount)),h("dt",null,"Ngân hàng"),h("dd",null,B.code||"—"),h("dt",null,"Số tài khoản"),h("dd",null,B.acc||"—"),h("dt",null,"Chủ tài khoản"),h("dd",null,B.name||"—"),h("dt",null,"Nội dung CK"),h("dd",null,o.note)),
+      h("p",{class:"mut",style:"margin:14px 0 8px"},"Ghi đúng nội dung chuyển khoản. Tài khoản được duyệt lên Pro trong vòng 24 giờ (thường sớm hơn) và bạn nhận email xác nhận. Sau đó tải lại trang để cập nhật."),
+      h("p",{class:"pay-zalo"},"Chuyển khoản xong, nhắn Zalo ",h("a",{href:"https://zalo.me/"+CONTACT.zalo,target:"_blank",rel:"noopener"},"0904 526 514")," kèm mã đơn để được duyệt nhanh hơn."),
+      h("div",{class:"acc-row"},h("button",{class:"btn-o sm",type:"button",onclick:function(){copy(o.note,"Đã sao chép nội dung chuyển khoản")}},"Copy nội dung CK"),h("button",{class:"btn-o sm",type:"button",onclick:function(){ORDER=null;openAcc(true)}},"Đổi gói"))));
+}
+function openAcc(skipOrder){
+  var box=$("#accBody"),kids=[];
+  if(!ME){
+    kids.push(h("h3",{id:"accTitle"},"Tài khoản HSE Sharing"),h("p",{class:"mut"},"Đăng nhập bằng Gmail để tải tài liệu. Tài khoản Basic miễn phí; nâng cấp Pro để tải file gốc không watermark và dùng công cụ HSE, lịch pháp lý, nhắc hạn."),cmpTable());
+    var g=h("div",{id:"gBtn"});kids.push(g,h("p",{class:"mut",style:"font-size:12px"},"HSE Sharing chỉ dùng tên, ảnh đại diện và email của bạn để quản lý tài khoản."));
+    fill(box,kids);gisButton(g);
+  }else{
+    kids.push(h("h3",{id:"accTitle"},"Tài khoản của bạn"),
+      h("div",{class:"acc-me"},ME.pic?h("img",{src:ME.pic,alt:"",referrerpolicy:"no-referrer"}):null,h("div",null,h("b",null,ME.name||ME.email),h("span",null,ME.email),h("div",{style:"margin-top:6px"},h("span",{class:"tier"+(ME.tier==="pro"?" pro":"")},ME.tier==="pro"?"PRO":"BASIC"),ME.tier==="pro"?h("span",{style:"margin-left:8px;font-size:12px;color:#bbb"},"đến "+fdate(ME.proUntil)):null))));
+    kids.push(cmpTable());
+    if(ME.tier!=="pro"||(ME.proUntil-Date.now())<15*864e5){
+      if(ORDER&&!skipOrder){kids.push(h("h3",{style:"font-size:15px"},"Thanh toán đơn "+ORDER.code),payBox(ORDER))}
+      else{
+        kids.push(h("h3",{style:"font-size:15px"},ME.tier==="pro"?"Gia hạn Pro":"Nâng cấp Pro"));
+        kids.push(h("div",{class:"plans"},(AUTH.plans||[]).map(function(p){return h("div",{class:"plan"},h("span",{class:"pn"},p.t),h("span",{class:"pp"},vnd(p.p)),h("span",{class:"pd"},p.d+" ngày · file gốc, công cụ HSE, lịch pháp lý"),
+          h("button",{class:"btn-o sm solid",type:"button",onclick:function(ev){var bt=ev.currentTarget;bt.disabled=true;bt.textContent="Đang tạo đơn…";api({a:"order",tok:TOK,k:p.k}).then(function(x){if(x&&x.ok){ORDER=x.order;openAcc()}else if(x&&x.err==="auth"){logout()}else{toast((x&&x.err)||"Lỗi tạo đơn");bt.disabled=false;bt.textContent="Chọn gói"}}).catch(function(){toast("Không kết nối được máy chủ");bt.disabled=false;bt.textContent="Chọn gói"})}},"Chọn gói"))})));
+      }
+    }
+    kids.push(h("div",{class:"acc-row"},h("button",{class:"btn-o sm solid",type:"button",onclick:function(){closeAcc();goAcc()}},"Trang quản lý tài khoản"),h("button",{class:"btn-o sm",type:"button",onclick:logout},"Đăng xuất")));
+    fill(box,kids);
+  }
+  $("#accModal").hidden=false;document.body.style.overflow="hidden";
+}
+function closeAcc(){$("#accModal").hidden=true;if($("#modal").hidden)document.body.style.overflow=""}
+$("#accClose").onclick=closeAcc;
+$("#accModal").addEventListener("click",function(e){if(e.target.id==="accModal")closeAcc()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("#accModal").hidden)closeAcc()});
+$("#navAcc").onclick=function(){if(ME)goAcc();else openAcc()};
+function proDownload(d){
+  if(!TOK){openAcc();return}
+  toast("Đang chuẩn bị file gốc…");
+  api({a:"dl",tok:TOK,id:d.id}).then(function(x){
+    if(x&&x.ok){var bin=atob(x.b64),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([u],{type:x.mime||"application/octet-stream"}));a.download=x.name||d.title;document.body.append(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},5000);toast("Đã tải: "+(x.name||d.title))}
+    else if(x&&x.err==="auth"){saveTok(null);ME=null;renderAccBtn();openAcc()}
+    else if(x&&x.err==="pro"){if(ME)ME.tier="basic";renderAccBtn();openAcc()}
+    else toast((x&&x.err)||"Không tải được file");
+  }).catch(function(){toast("Không kết nối được máy chủ, thử lại sau")});
+}
+if(TOK&&CFG.exec){api({a:"me",tok:TOK}).then(function(x){if(x&&x.ok){ME=x.user;ORDER=x.order||null;ACCX.stats=x.stats||null;ACCX.orders=x.orders||[]}else saveTok(null);renderAccBtn()}).catch(function(){renderAccBtn()})}else renderAccBtn();
+
+$("#mCopy").onclick=function(){if(CUR)copy(docUrl(CUR))};
+$("#mShare").onclick=function(){if(CUR)shareUrl(CUR.title,docUrl(CUR))};
+$("#modal").addEventListener("click",function(e){if(e.target.id==="modal")closePreview()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$("#modal").hidden)closePreview();if(e.key==="/"&&document.activeElement.tagName!=="INPUT"){e.preventDefault();(S.view==="page"?$("#q2"):$("#q")).focus()}});
+
+ 
+var io=null;
+function observe(){
+  if(!("IntersectionObserver" in window))return;
+  if(!io)io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.12});
+  document.querySelectorAll(".rv:not(.in)").forEach(function(s){if(!s.closest(".hero"))io.observe(s)});
+}
+
+ 
+var qT;
+$("#q").value=S.q;$("#q2").value=S.q;
+$("#q").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();searchFromHero()}});
+$("#q2").addEventListener("input",function(e){var v=e.target.value;clearTimeout(qT);qT=setTimeout(function(){setQ(v)},160)});
+$("#kind").addEventListener("change",function(e){S.kind=e.target.value;S.shown=PAGE;renderGrid()});
+$("#sort").addEventListener("change",function(e){S.sort=e.target.value;renderGrid()});
+$("#btnMore").addEventListener("click",function(){S.shown+=PAGE;renderGrid()});
+$("#btnExplore").addEventListener("click",function(){S.q="";$("#q2").value="";setView("page","all",true)});
+$("#railAll").addEventListener("click",function(){S.q="";$("#q2").value="";setView("page","all",true)});
+$("#railPrev").addEventListener("click",function(){$("#rail").scrollBy({left:-520,behavior:"smooth"})});
+$("#railNext").addEventListener("click",function(){$("#rail").scrollBy({left:520,behavior:"smooth"})});
+$("#btnDown").addEventListener("click",function(){go($("#secCats"))});
+$("#back").addEventListener("click",function(){goHome(true)});
+$("#calBack").addEventListener("click",function(){goHome(true)});
+$("#calAll").addEventListener("click",function(){setView("cal",null,true)});
+$("#newsAll").addEventListener("click",function(){setView("news",null,true)});
+document.querySelectorAll(".goHome").forEach(function(b){b.addEventListener("click",function(){goHome(true)})});
+document.querySelectorAll(".goNews").forEach(function(b){b.addEventListener("click",function(){setView("news",null,true)})});
+$("#postShare").addEventListener("click",function(){var p=postById(S.post);if(p)shareUrl(p.title,p.url||location.href)});
+$("#postCopy").addEventListener("click",function(){var p=postById(S.post);copy(p&&p.url?p.url:location.href)});
+$("#brand").addEventListener("click",function(){if(S.view!=="home")goHome(true);else window.scrollTo({top:0,behavior:"smooth"})});
+$("#navSearch").addEventListener("click",function(){if(S.view!=="page")setView("page","all",true);setTimeout(function(){$("#q2").focus()},300)});
+window.addEventListener("scroll",function(){$("#nav").classList.toggle("solid",S.view!=="home"||window.scrollY>40)},{passive:true});
+function readHash(){var x=(location.hash||"").replace(/^#/,""),o={};if(!x)return o;x.split("&").forEach(function(kv){var i=kv.indexOf("=");if(i<0){if(kv==="thu-vien")o.page=1;if(kv==="lich")o.cal=1;if(kv==="tin-tuc")o.news=1;if(kv==="cong-cu")o.tools=1;if(kv==="tai-khoan")o.acc=1;return}try{o[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1))}catch(_){}});if(o.nhom||o.q)o.page=1;return o}
+if(!GS){window.addEventListener("popstate",function(e){var st=e&&e.state,p=readHash();var v=st&&st.v?st.v:(p.bai?"post":p.news?"news":p.cal?"cal":p.tools?"tools":p.acc?"acc":p.page?"page":"home");var c=st&&st.v?st.c:(p.bai||p.nhom||"all");S.q=st&&st.v?(st.q||""):(p.q||"");$("#q").value=S.q;$("#q2").value=S.q;if(S.docs.length)setView(v,c,false)});var hp=readHash();if(hp.cal)CFG.lichView=1;if(hp.tools)CFG.toolsView=1;if(hp.acc)CFG.accView=1;if(hp.tl)CFG.tl=hp.tl;if(hp.news)CFG.newsView=1;if(hp.bai)CFG.postId=hp.bai;if(/\/\d{4}\/\d{2}\/[^\/]+\.html$/.test(location.pathname))CFG.postUrl=location.pathname;if(hp.page){CFG.page=1;CFG.q=hp.q||"";CFG.nhom=hp.nhom||"";S.q=CFG.q;S.cat=CFG.nhom||"all";$("#q").value=S.q;$("#q2").value=S.q}}
+try{if(GS)google.script.history.setChangeHandler(function(e){
+  var st=e&&e.state,p=(e&&e.location&&e.location.parameter)||{};
+  var v=st&&st.v?st.v:(p.bai?"post":p.trang==="tai-khoan"?"acc":p.trang==="tin-tuc"?"news":p.trang==="lich"?"cal":p.trang==="cong-cu"?"tools":(p.trang||p.nhom||p.q)?"page":"home");
+  var c=st&&st.v?st.c:(p.bai||p.nhom||"all");
+  S.q=st&&st.v?(st.q||""):(p.q||"");$("#q").value=S.q;$("#q2").value=S.q;
+  if(S.docs.length)setView(v,c,false);
+})}catch(e){}
+
+$("#siteName").textContent=CFG.siteName||"HSE Sharing";
+if(CFG.submitForm){var b=$("#btnSubmit");b.href=CFG.submitForm;b.hidden=false}
+if("IntersectionObserver" in window&&!REDUCED)document.documentElement.classList.add("js-anim");
+motionInit();
+loadNews();
+requestAnimationFrame(function(){$("#hero").classList.add("in")});
+sky();
+
+function note(m){var n=$("#notice");n.textContent=m||"";n.hidden=!m}
+function ingest(txt){
+  var data;try{data=JSON.parse(txt)}catch(e){note("Dữ liệu thư viện bị lỗi. Người quản trị hãy chạy lại hàm quetNgay.");return}
+  if(!data.items||!data.items.length){note("Thư viện chưa có dữ liệu.");return}
+  S.docs=prepare(data.items);
+  counts={};S.docs.forEach(function(d){counts[d.cat]=(counts[d.cat]||0)+1});
+  S.cats=Object.keys(catMeta).filter(function(c){return counts[c]}).sort(function(a,b){return a.localeCompare(b,"vi")});
+  if(S.cat!=="all"&&S.cats.indexOf(S.cat)<0)S.cat="all";
+  renderKinds();renderCats();renderRail();parseCal();renderDue();renderTicker();renderSide();renderNavDue();routeNews();
+  var m=Date.now()-30*864e5;
+  countUp($("#stDocs"),S.docs.length);countUp($("#stCats"),S.cats.length);countUp($("#stNew"),S.docs.filter(function(d){return d.time>=m}).length);
+  if(data.builtAt)$("#updated").textContent="Cập nhật "+new Date(data.builtAt).toLocaleString("vi-VN");
+  renderTop();
+  if(CFG.accView)setView("acc",null,false);else if(CFG.toolsView)setView("tools",null,false);else if(CFG.newsView)setView("news",null,false);else if(CFG.lichView)setView("cal",null,false);else if(CFG.q||CFG.nhom||CFG.page)setView("page",S.cat,false);else observe();
+  if(CFG.tl){var tl=CFG.tl;CFG.tl=null;var dd=S.docs.filter(function(x){return x.id===tl})[0];if(dd){if(linksFor(dd).preview)openPreview(dd);else window.open(linksFor(dd).open,"_blank")}}
+}
+fill($("#rail"),[1,2,3,4,5].map(function(){return h("div",{class:"skel"})}));
+if(CFG.lib){setTimeout(function(){ingest(CFG.lib)},0)}else google.script.run
+  .withSuccessHandler(function(txt){note("");ingest(txt)})
+  .withFailureHandler(function(){note("Không tải được thư viện lúc này. Tải lại trang sau ít phút.");$("#rail").replaceChildren(h("p",{class:"notice"},"Không tải được thư viện lúc này. Tải lại trang sau ít phút."))})
+  .getLibrary();
+})();
+</script>
+</body>
+</html>
